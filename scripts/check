@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+FAIL=0
+
+ok() { printf 'ok  %s\n' "$1"; }
+bad() { printf 'FAIL  %s\n' "$1"; FAIL=1; }
+
+need() {
+  if [ -e "$1" ]; then
+    ok "$1"
+  else
+    bad "missing $1"
+  fi
+}
+
+need "p1/Vagrantfile"
+need "p1/scripts/server.sh"
+need "p1/scripts/worker.sh"
+need "p1/confs/server.env"
+need "p1/confs/worker.env"
+need "p2/Vagrantfile"
+need "p2/scripts/server.sh"
+need "p2/scripts/deploy.sh"
+need "p2/confs/app1.yaml"
+need "p2/confs/app2.yaml"
+need "p2/confs/app3.yaml"
+need "p2/confs/ingress.yaml"
+need "p3/scripts/install.sh"
+need "p3/scripts/setup.sh"
+need "p3/scripts/push-gitops.sh"
+need "p3/scripts/switch-version.sh"
+need "p3/confs/application.yaml"
+need "p3/confs/gitops/deployment.yaml"
+need "bonus/Vagrantfile"
+need "bonus/scripts/install.sh"
+need "bonus/scripts/setup.sh"
+need "bonus/confs/gitlab-values.yaml"
+need "bonus/confs/application.yaml"
+need "Makefile"
+need "README.md"
+
+FIRST="$(head -n 1 README.md)"
+WANT="_This project has been created as part of the 42 curriculum by elel-yak._"
+if [ "${FIRST}" = "${WANT}" ]; then
+  ok "README first line"
+else
+  bad "README first line is not the required italic attribution"
+fi
+
+for pair in \
+  "p1/Vagrantfile:elel-yakS" \
+  "p1/Vagrantfile:elel-yakSW" \
+  "p1/Vagrantfile:192.168.56.110" \
+  "p1/Vagrantfile:192.168.56.111" \
+  "p2/Vagrantfile:elel-yakS" \
+  "p2/Vagrantfile:192.168.56.110" \
+  "p3/confs/application.yaml:https://github.com/pix3l-p33p3r/elel-yak-iot" \
+  "p3/confs/gitops/deployment.yaml:wil42/playground:v1" \
+  "p2/confs/app2.yaml:replicas: 3" \
+  "p2/confs/ingress.yaml:app1.com" \
+  "p2/confs/ingress.yaml:app2.com" \
+  "p2/confs/ingress.yaml:defaultBackend" \
+  "bonus/confs/application.yaml:gitlab" \
+  "bonus/confs/gitlab-values.yaml:edition: ce"
+do
+  file="${pair%%:*}"
+  needle="${pair#*:}"
+  if grep -q -- "${needle}" "${file}"; then
+    ok "${file} has ${needle}"
+  else
+    bad "${file} missing ${needle}"
+  fi
+done
+
+if grep -R --include='*.tf' --include='*aws*' -n '.' p1 p2 p3 bonus Makefile >/dev/null 2>&1; then
+  bad "terraform/AWS files present"
+else
+  ok "no terraform/AWS"
+fi
+
+if git ls-files | grep -E 'node-token|cluster-token|id_rsa|\.pem$|kubeconfig|k3s\.yaml$' >/dev/null; then
+  bad "secret-like file is tracked"
+else
+  ok "no tracked tokens / kubeconfigs"
+fi
+
+for vf in p1/Vagrantfile p2/Vagrantfile bonus/Vagrantfile; do
+  if grep -q 'Vagrant.configure("2")' "${vf}" && grep -q 'config.vm.define' "${vf}"; then
+    ok "${vf} has configure/define"
+  else
+    bad "${vf} missing Vagrant.configure/define"
+  fi
+done
+if command -v ruby >/dev/null 2>&1; then
+  for vf in p1/Vagrantfile p2/Vagrantfile bonus/Vagrantfile; do
+    if ruby -c "${vf}" >/dev/null; then
+      ok "ruby -c ${vf}"
+    else
+      bad "ruby -c ${vf}"
+    fi
+  done
+else
+  ok "ruby not installed, skipped Vagrantfile ruby -c"
+fi
+
+yaml_files=$(find p2/confs p3/confs bonus/confs -name '*.yaml' -print | sort)
+if command -v ruby >/dev/null 2>&1; then
+  for y in ${yaml_files}; do
+    if ruby -ryaml -e "YAML.load_stream(File.read(ARGV[0]))" "${y}" >/dev/null; then
+      ok "yaml ${y}"
+    else
+      bad "yaml ${y}"
+    fi
+  done
+elif command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
+  for y in ${yaml_files}; do
+    if python3 -c "import yaml,sys; list(yaml.safe_load_all(open(sys.argv[1])))" "${y}"; then
+      ok "yaml ${y}"
+    else
+      bad "yaml ${y}"
+    fi
+  done
+else
+  ok "no YAML parser, skipped parse"
+fi
+
+if command -v kubectl >/dev/null 2>&1 && kubectl cluster-info >/dev/null 2>&1; then
+  for y in p2/confs/app1.yaml p2/confs/app2.yaml p2/confs/app3.yaml p2/confs/ingress.yaml p3/confs/gitops/deployment.yaml; do
+    if kubectl apply --dry-run=client --validate=false -f "${y}" >/dev/null; then
+      ok "kubectl dry-run ${y}"
+    else
+      bad "kubectl dry-run ${y}"
+    fi
+  done
+else
+  ok "kubectl has no cluster, skipped dry-run"
+fi
+
+if [ "${FAIL}" -ne 0 ]; then
+  echo "check failed"
+  exit 1
+fi
+echo "check passed"

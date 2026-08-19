@@ -1,0 +1,53 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+#
+# Modern Vagrant (API 2): each machine owns its own provisioners.
+# Do not nest config.vm.provision inside a config.vm.define block the way
+# the subject example does — that applies the shell to every machine.
+
+LOGIN      = "elel-yak"
+SERVER_VM  = "elel-yakS"
+WORKER_VM  = "elel-yakSW"
+SERVER_IP  = "192.168.56.110"
+WORKER_IP  = "192.168.56.111"
+
+TOKEN_FILE = File.join(__dir__, "confs", "cluster-token")
+unless File.exist?(TOKEN_FILE)
+  require "securerandom"
+  File.write(TOKEN_FILE, SecureRandom.hex(32))
+end
+CLUSTER_TOKEN = File.read(TOKEN_FILE).strip
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "ubuntu/jammy64"
+  config.vm.box_check_update = false
+  config.ssh.insert_key = true
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = 1024
+    vb.cpus = 1
+    vb.linked_clone = true
+  end
+
+  config.vm.define SERVER_VM do |server|
+    server.vm.hostname = SERVER_VM
+    server.vm.network "private_network", ip: SERVER_IP
+    server.vm.provider "virtualbox" do |vb|
+      vb.name = SERVER_VM
+    end
+    server.vm.provision "shell",
+      path: "scripts/server.sh",
+      args: [SERVER_IP, CLUSTER_TOKEN]
+  end
+
+  config.vm.define WORKER_VM do |worker|
+    worker.vm.hostname = WORKER_VM
+    worker.vm.network "private_network", ip: WORKER_IP
+    worker.vm.provider "virtualbox" do |vb|
+      vb.name = WORKER_VM
+    end
+    worker.vm.provision "shell",
+      path: "scripts/worker.sh",
+      args: [SERVER_IP, WORKER_IP, CLUSTER_TOKEN]
+  end
+end

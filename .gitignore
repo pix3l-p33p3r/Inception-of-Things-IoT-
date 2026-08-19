@@ -1,6 +1,19 @@
-# Ignore build outputs from performing a nix-build or `nix build` command
+# Vagrant
+.vagrant/
+*.log
+
+# K3s join material (generated on the host via shared folder)
+**/confs/node-token
+**/confs/cluster-token
+**/confs/k3s.yaml
+**/*.token
+
+# Local kubeconfigs / GitLab tokens created during setup
+.kube/
+.tmp/
+/tmp-gitops/
+
+# Nix / direnv leftovers
 result
 result-*
-
-# Ignore automatically generated direnv output
 .direnv

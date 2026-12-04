@@ -1,77 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# K3s controller (server) on elel-yakS.
+# K3s controller on elel-yakS. K3s also installs kubectl.
 
-SERVER_IP="${1:-192.168.56.110}"
-CLUSTER_TOKEN="${2:-}"
-CONF_DIR="/vagrant/confs"
+SERVER_IP="$1"
+CLUSTER_TOKEN="$2"
+
+# 1 GB of RAM is tight for Kubernetes: add swap and stop unused daemons.
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+for unit in snapd.socket snapd unattended-upgrades multipathd.socket multipathd ModemManager udisks2 fwupd; do
+  systemctl disable --now "${unit}" >/dev/null 2>&1 || true
+done
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-apt-get install -y curl ca-certificates
+apt-get -o DPkg::Lock::Timeout=300 update
+apt-get -o DPkg::Lock::Timeout=300 install -y curl net-tools
 
-iface_for_ip() {
-  local ip="$1"
-  ip -o -4 addr show | awk -v needle="${ip}/" '$4 ~ needle { print $2; exit }'
-}
-
-IFACE="$(iface_for_ip "${SERVER_IP}")"
+# Name of the interface that holds the private IP (enp0s8, eth1, ...).
+IFACE="$(ip -o -4 addr show to "${SERVER_IP}" | awk '{ print $2 }')"
 if [ -z "${IFACE}" ]; then
   echo "error: no interface has ${SERVER_IP}" >&2
-  ip -o -4 addr show >&2
   exit 1
 fi
 
-install_kubectl() {
-  if command -v kubectl >/dev/null 2>&1; then
-    return 0
-  fi
-  local ver
-  ver="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
-  curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/${ver}/bin/linux/amd64/kubectl"
-  chmod +x /usr/local/bin/kubectl
-}
+install -D -m 0644 /tmp/k3s.yaml /etc/rancher/k3s/config.yaml
+curl -sfL https://get.k3s.io | K3S_TOKEN="${CLUSTER_TOKEN}" sh -s - server --flannel-iface "${IFACE}"
 
-if [ ! -f /etc/rancher/k3s/k3s.yaml ]; then
-  if [ -z "${CLUSTER_TOKEN}" ]; then
-    echo "error: cluster token was not passed by the Vagrantfile" >&2
-    exit 1
-  fi
-  curl -sfL https://get.k3s.io | K3S_TOKEN="${CLUSTER_TOKEN}" sh -s - server \
-    --write-kubeconfig-mode 644 \
-    --node-ip "${SERVER_IP}" \
-    --advertise-address "${SERVER_IP}" \
-    --tls-san "${SERVER_IP}" \
-    --tls-san "elel-yakS" \
-    --flannel-iface "${IFACE}"
-fi
-
-install_kubectl
-
-for _ in $(seq 1 90); do
-  if [ -f /var/lib/rancher/k3s/server/node-token ]; then
-    break
-  fi
-  sleep 2
-done
-if [ ! -f /var/lib/rancher/k3s/server/node-token ]; then
-  echo "error: k3s node-token never appeared" >&2
-  exit 1
-fi
-
-install -d -m 0755 "${CONF_DIR}"
-cp /var/lib/rancher/k3s/server/node-token "${CONF_DIR}/node-token"
-chmod 644 "${CONF_DIR}/node-token"
-sed "s/127.0.0.1/${SERVER_IP}/g; s/localhost/${SERVER_IP}/g" \
-  /etc/rancher/k3s/k3s.yaml > "${CONF_DIR}/k3s.yaml"
-chmod 644 "${CONF_DIR}/k3s.yaml"
-
-install -d -m 0755 /home/vagrant/.kube /root/.kube
-cp "${CONF_DIR}/k3s.yaml" /home/vagrant/.kube/config
-cp /etc/rancher/k3s/k3s.yaml /root/.kube/config
-chown -R vagrant:vagrant /home/vagrant/.kube
-
-export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
-kubectl wait --for=condition=Ready "node/elel-yakS" --timeout=180s
+# Kubernetes node names are the hostname in lower case.
+NODE="$(hostname | tr '[:upper:]' '[:lower:]')"
+timeout 180 sh -c "until kubectl get node '${NODE}' >/dev/null 2>&1; do sleep 2; done"
+kubectl wait --for=condition=Ready "node/${NODE}" --timeout=180s
 kubectl get nodes -o wide

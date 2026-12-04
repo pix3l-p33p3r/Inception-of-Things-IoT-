@@ -1,0 +1,16 @@
+# K3s controller settings, installed as /etc/rancher/k3s/config.yaml
+node-ip: 192.168.56.110
+advertise-address: 192.168.56.110
+write-kubeconfig-mode: "0644"
+tls-san:
+  - 192.168.56.110
+
+# 1 CPU / 1 GB is small: leave out add-ons that part 1 does not use.
+disable:
+  - traefik
+  - servicelb
+  - metrics-server
+  - local-storage
+# No Helm charts and no NetworkPolicy in part 1: saves memory.
+disable-helm-controller: true
+disable-network-policy: true

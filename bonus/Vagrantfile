@@ -1,32 +1,39 @@
 # -*- mode: ruby -*-
 # vi: set ft=ruby :
 #
-# Optional bigger VM for the GitLab bonus. GitLab cannot fit in 1 GB.
-# Do not run this together with p1 or p2 (same hostname / IP).
+# Optional big VM for the GitLab bonus (GitLab does not fit in 1 GB).
+# Do not run it together with p1 or p2 (same IP).
 
-LOGIN     = "elel-yak"
+BOX       = "cloud-image/ubuntu-26.04" # latest Ubuntu LTS
 SERVER_VM = "elel-yakS"
 SERVER_IP = "192.168.56.110"
 
 Vagrant.configure("2") do |config|
-  config.vm.box = "ubuntu/jammy64"
+  config.vm.box = BOX
   config.vm.box_check_update = false
-  config.ssh.insert_key = true
-  config.vm.synced_folder "..", "/iot"
+  # No guest additions needed: files are uploaded with the "file" provisioner.
+  config.vm.synced_folder ".", "/vagrant", disabled: true
 
   config.vm.define SERVER_VM do |server|
     server.vm.hostname = SERVER_VM
     server.vm.network "private_network", ip: SERVER_IP
     server.vm.provider "virtualbox" do |vb|
       vb.name = "#{SERVER_VM}-bonus"
-      vb.memory = 8192
+      vb.memory = 10240
       vb.cpus = 4
+      # More than one CPU needs the I/O APIC, which this box leaves off.
+      vb.customize ["modifyvm", :id, "--ioapic", "on"]
+    end
+    %w[Makefile p3 bonus].each do |item|
+      server.vm.provision "file", source: "../#{item}", destination: "/home/vagrant/iot/#{item}"
     end
     server.vm.provision "shell", inline: <<-SHELL
-      set -euo pipefail
-      bash /iot/p3/scripts/install.sh
-      echo "Tools are installed. Next, on this VM:"
-      echo "  cd /iot && make p3 && make bonus"
+      set -eu
+      apt-get -o DPkg::Lock::Timeout=300 update
+      apt-get -o DPkg::Lock::Timeout=300 install -y make git curl
+      bash /home/vagrant/iot/p3/scripts/install.sh
+      usermod -aG docker vagrant
+      echo "Next: vagrant ssh, then: cd iot && make p3 && make bonus"
     SHELL
   end
 end

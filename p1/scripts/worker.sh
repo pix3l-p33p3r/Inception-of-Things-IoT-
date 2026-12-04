@@ -1,80 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# K3s agent on elel-yakSW. Joins the controller with the shared cluster token.
+# K3s agent on elel-yakSW. Joins the controller with the shared token.
 
-SERVER_IP="${1:-192.168.56.110}"
-WORKER_IP="${2:-192.168.56.111}"
-CLUSTER_TOKEN="${3:-}"
-CONF_DIR="/vagrant/confs"
+WORKER_IP="$1"
+CLUSTER_TOKEN="$2"
+
+# 1 GB of RAM is tight for Kubernetes: add swap and stop unused daemons.
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+for unit in snapd.socket snapd unattended-upgrades multipathd.socket multipathd ModemManager udisks2 fwupd; do
+  systemctl disable --now "${unit}" >/dev/null 2>&1 || true
+done
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -y
-apt-get install -y curl ca-certificates
+apt-get -o DPkg::Lock::Timeout=300 update
+apt-get -o DPkg::Lock::Timeout=300 install -y curl net-tools
 
-iface_for_ip() {
-  local ip="$1"
-  ip -o -4 addr show | awk -v needle="${ip}/" '$4 ~ needle { print $2; exit }'
-}
-
-IFACE="$(iface_for_ip "${WORKER_IP}")"
+IFACE="$(ip -o -4 addr show to "${WORKER_IP}" | awk '{ print $2 }')"
 if [ -z "${IFACE}" ]; then
   echo "error: no interface has ${WORKER_IP}" >&2
-  ip -o -4 addr show >&2
   exit 1
 fi
 
-install_kubectl() {
-  if command -v kubectl >/dev/null 2>&1; then
-    return 0
-  fi
-  local ver
-  ver="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
-  curl -fsSLo /usr/local/bin/kubectl "https://dl.k8s.io/release/${ver}/bin/linux/amd64/kubectl"
-  chmod +x /usr/local/bin/kubectl
-}
+install -D -m 0644 /tmp/k3s.yaml /etc/rancher/k3s/config.yaml
+curl -sfL https://get.k3s.io | K3S_TOKEN="${CLUSTER_TOKEN}" sh -s - agent --flannel-iface "${IFACE}"
 
-TOKEN="${CLUSTER_TOKEN}"
-if [ -z "${TOKEN}" ] && [ -f "${CONF_DIR}/cluster-token" ]; then
-  TOKEN="$(cat "${CONF_DIR}/cluster-token")"
-fi
-if [ -z "${TOKEN}" ]; then
-  echo "waiting for ${CONF_DIR}/node-token from the server"
-  for _ in $(seq 1 90); do
-    if [ -s "${CONF_DIR}/node-token" ]; then
-      TOKEN="$(cat "${CONF_DIR}/node-token")"
-      break
-    fi
-    sleep 2
-  done
-fi
-if [ -z "${TOKEN}" ]; then
-  echo "error: no cluster token available for the agent" >&2
-  exit 1
-fi
-
-if [ ! -f /etc/systemd/system/k3s-agent.service ]; then
-  curl -sfL https://get.k3s.io | \
-    K3S_URL="https://${SERVER_IP}:6443" \
-    K3S_TOKEN="${TOKEN}" \
-    sh -s - agent \
-      --node-ip "${WORKER_IP}" \
-      --flannel-iface "${IFACE}"
-fi
-
-install_kubectl
-
-if [ -f "${CONF_DIR}/k3s.yaml" ]; then
-  install -d -m 0755 /home/vagrant/.kube /root/.kube
-  cp "${CONF_DIR}/k3s.yaml" /home/vagrant/.kube/config
-  cp "${CONF_DIR}/k3s.yaml" /root/.kube/config
-  chown -R vagrant:vagrant /home/vagrant/.kube
-fi
-
-export KUBECONFIG="${HOME}/.kube/config"
-if [ -f /root/.kube/config ]; then
-  export KUBECONFIG=/root/.kube/config
-fi
-if [ -n "${KUBECONFIG:-}" ] && [ -f "${KUBECONFIG}" ]; then
-  kubectl get nodes -o wide || true
-fi
+systemctl is-active k3s-agent

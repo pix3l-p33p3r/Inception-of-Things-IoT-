@@ -1,101 +1,71 @@
-# Official GitLab Helm chart, Community Edition, shrunk for a local lab.
-# GitLab is RAM-heavy. Official minikube-minimum is already ~6 GB / 3 CPU.
-# Do not run this on the 1 CPU / 1 GB p1-p2 VMs.
+# Official GitLab Helm chart (10.x / GitLab 19), Community Edition, small lab.
+# Chart 10 no longer bundles PostgreSQL or Redis: see dependencies.yaml.
+# The lab reaches GitLab by port-forward, so no Ingress, Gateway or TLS.
 
 global:
   edition: ce
   hosts:
     domain: gitlab.local
     https: false
-    gitlab:
-      name: gitlab.local
-  ingress:
+  gatewayApi:
+    enabled: false
+    installEnvoy: false
     configureCertmanager: false
-    class: traefik
-    tls:
+  ingress:
+    enabled: false
+    configureCertmanager: false
+  psql:
+    host: postgresql
+    username: gitlab
+    database: gitlabhq_production
+    password:
+      secret: gitlab-postgresql
+      key: password
+  redis:
+    host: redis
+    auth:
       enabled: false
   kas:
     enabled: false
-  rails:
-    bootsnap:
+  # No object storage in the lab: switch off the features that need it.
+  appConfig:
+    uploads:
       enabled: false
-  shell:
-    port: 22
+    lfs:
+      enabled: false
+    artifacts:
+      enabled: false
+    packages:
+      enabled: false
 
 installCertmanager: false
-certmanager:
-  install: false
-
-nginx-ingress:
+registry:
   enabled: false
-
 prometheus:
   install: false
-
 gitlab-runner:
   install: false
 
-registry:
-  hpa:
-    minReplicas: 1
-    maxReplicas: 1
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-
 gitlab:
-  kas:
-    enabled: false
   gitlab-exporter:
     enabled: false
   webservice:
     minReplicas: 1
     maxReplicas: 1
+    workerProcesses: 0
     resources:
       requests:
         cpu: 200m
-        memory: 768Mi
-      limits:
-        cpu: "1"
-        memory: 1536Mi
+        memory: 1Gi
   sidekiq:
     minReplicas: 1
     maxReplicas: 1
     resources:
       requests:
         cpu: 100m
-        memory: 400Mi
-      limits:
-        memory: 800Mi
+        memory: 512Mi
   gitlab-shell:
     minReplicas: 1
     maxReplicas: 1
   toolbox:
     replicas: 1
-    resources:
-      requests:
-        cpu: 50m
-        memory: 128Mi
-
-postgresql:
-  metrics:
-    enabled: false
-  resources:
-    requests:
-      cpu: 50m
-      memory: 256Mi
-
-redis:
-  metrics:
-    enabled: false
-  resources:
-    requests:
-      cpu: 50m
-      memory: 128Mi
-
-minio:
-  resources:
-    requests:
-      cpu: 50m
-      memory: 128Mi

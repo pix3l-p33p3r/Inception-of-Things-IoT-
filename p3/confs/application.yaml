@@ -6,7 +6,8 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/pix3l-p33p3r/elel-yak-iot
+    # Filled by p3/scripts/setup.sh with your public GitHub repository.
+    repoURL: __GITOPS_REPO_URL__
     targetRevision: HEAD
     path: .
   destination:

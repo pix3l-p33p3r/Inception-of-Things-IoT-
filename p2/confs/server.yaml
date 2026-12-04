@@ -1,0 +1,11 @@
+# K3s controller settings, installed as /etc/rancher/k3s/config.yaml
+node-ip: 192.168.56.110
+advertise-address: 192.168.56.110
+write-kubeconfig-mode: "0644"
+tls-san:
+  - 192.168.56.110
+
+# 1 CPU / 1 GB is small: leave out add-ons that part 2 does not use.
+disable:
+  - metrics-server
+  - local-storage

@@ -4,11 +4,6 @@ metadata:
   name: iot-ingress
 spec:
   ingressClassName: traefik
-  defaultBackend:
-    service:
-      name: app3
-      port:
-        number: 80
   rules:
     - host: app1.com
       http:
@@ -28,5 +23,15 @@ spec:
             backend:
               service:
                 name: app2
+                port:
+                  number: 80
+    # No host: every other Host header, and the bare IP, reaches app3.
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app3
                 port:
                   number: 80

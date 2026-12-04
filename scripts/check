@@ -16,31 +16,40 @@ need() {
   fi
 }
 
-need "p1/Vagrantfile"
-need "p1/scripts/server.sh"
-need "p1/scripts/worker.sh"
-need "p1/confs/server.env"
-need "p1/confs/worker.env"
-need "p2/Vagrantfile"
-need "p2/scripts/server.sh"
-need "p2/scripts/deploy.sh"
-need "p2/confs/app1.yaml"
-need "p2/confs/app2.yaml"
-need "p2/confs/app3.yaml"
-need "p2/confs/ingress.yaml"
-need "p3/scripts/install.sh"
-need "p3/scripts/setup.sh"
-need "p3/scripts/push-gitops.sh"
-need "p3/scripts/switch-version.sh"
-need "p3/confs/application.yaml"
-need "p3/confs/gitops/deployment.yaml"
-need "bonus/Vagrantfile"
-need "bonus/scripts/install.sh"
-need "bonus/scripts/setup.sh"
-need "bonus/confs/gitlab-values.yaml"
-need "bonus/confs/application.yaml"
-need "Makefile"
-need "README.md"
+for f in p1/Vagrantfile \
+  p1/scripts/server.sh \
+  p1/scripts/worker.sh \
+  p1/confs/server.yaml \
+  p1/confs/worker.yaml \
+  p2/Vagrantfile \
+  p2/scripts/server.sh \
+  p2/scripts/deploy.sh \
+  p2/confs/server.yaml \
+  p2/confs/app1.yaml \
+  p2/confs/app2.yaml \
+  p2/confs/app3.yaml \
+  p2/confs/ingress.yaml \
+  p3/scripts/install.sh \
+  p3/scripts/setup.sh \
+  p3/scripts/repo.sh \
+  p3/scripts/gitops.sh \
+  p3/confs/application.yaml \
+  p3/confs/gitops/deployment.yaml \
+  bonus/Vagrantfile \
+  bonus/scripts/install.sh \
+  bonus/scripts/setup.sh \
+  bonus/confs/gitlab-values.yaml \
+  bonus/confs/dependencies.yaml \
+  bonus/confs/application.yaml \
+  scripts/host-setup.sh \
+  Makefile \
+  README.md; do
+  need "${f}"
+done
+
+for f in scripts/host-setup.sh p*/scripts/*.sh bonus/scripts/*.sh; do
+  if bash -n "${f}"; then ok "bash -n ${f}"; else bad "bash -n ${f}"; fi
+done
 
 FIRST="$(head -n 1 README.md)"
 WANT="_This project has been created as part of the 42 curriculum by elel-yak._"
@@ -57,12 +66,13 @@ for pair in \
   "p1/Vagrantfile:192.168.56.111" \
   "p2/Vagrantfile:elel-yakS" \
   "p2/Vagrantfile:192.168.56.110" \
-  "p3/confs/application.yaml:https://github.com/pix3l-p33p3r/elel-yak-iot" \
+  "p3/confs/application.yaml:__GITOPS_REPO_URL__" \
   "p3/confs/gitops/deployment.yaml:wil42/playground:v1" \
+  "p3/confs/cluster.env:REPO_NAME=elel-yak" \
   "p2/confs/app2.yaml:replicas: 3" \
   "p2/confs/ingress.yaml:app1.com" \
   "p2/confs/ingress.yaml:app2.com" \
-  "p2/confs/ingress.yaml:defaultBackend" \
+  "p2/confs/ingress.yaml:name: app3" \
   "bonus/confs/application.yaml:gitlab" \
   "bonus/confs/gitlab-values.yaml:edition: ce"
 do

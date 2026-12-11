@@ -109,11 +109,9 @@ flowchart LR
 
 ![Kubernetes, Kubernetes everywhere](docs/k8s-everywhere.png)
 
-![One page, three copies](docs/three-cups.jpg)
+![The lab, before it was a VM](docs/floor-lab.png)
 
 The token is how the agent joins. The `Host` header is the only thing that changes between the three pages. app2 is three pods serving one page, so `curl` cannot show the replica count. The solid arrow into Argo CD is part 3. The dashed arrow is the bonus: same pod, different git remote.
-
-![The lab, before it was a VM](docs/floor-lab.png)
 
 ## Part 1
 

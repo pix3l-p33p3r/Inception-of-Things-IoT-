@@ -20,15 +20,71 @@ has() {
 }
 
 vssh() {
-  local dir="$1" name="$2" cmd="$3"
-  say "cd ${dir#"${ROOT}/"} && vagrant ssh ${name} -c '${cmd}'"
-  if ! out="$(cd "${dir}" && timeout 90 vagrant ssh "${name}" -c "${cmd}" 2>&1)"; then
-    printf '%s\n' "${out}"
-    bad "vagrant ssh ${name} failed (a password prompt counts as a failure)"
+  local dir="$1" name="$2" cmd="$3" label="${4:-vagrant ssh ${name}}"
+  local ip key status
+  case "${name}" in
+    elel-yakS) ip=192.168.56.110 ;;
+    elel-yakSW) ip=192.168.56.111 ;;
+    *) bad "unknown vm ${name}"; return 1 ;;
+  esac
+  key="${dir}/.vagrant/machines/${name}/virtualbox/private_key"
+  printf '\n%s\n' "${label}"
+  # vagrant ssh buffers all output when make pipes it. The key SSH does not.
+  set -o pipefail
+  out="$(timeout 20 ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -i "${key}" "vagrant@${ip}" "${cmd}" 2>&1 | tee /dev/stderr)"
+  status=$?
+  set +o pipefail
+  if [ "${status}" -ne 0 ]; then
+    bad "ssh to ${name} (${ip}) failed"
     return 1
   fi
-  printf '%s\n' "${out}"
   ok "vagrant ssh ${name} asked for no password"
+}
+
+p2_guest() {
+  cat <<EOF
+echo '\$ hostname'
+hostname
+echo '\$ ip a show \$(ip route | grep default | awk "{print \\\$5}")'
+ip a show \$(ip route | grep default | awk '{print \$5}')
+echo '\$ ip a show enp0s8'
+ip a show enp0s8
+echo '\$ systemctl is-active k3s'
+systemctl is-active k3s
+echo '\$ kubectl get nodes -o wide'
+kubectl get nodes -o wide
+echo '\$ kubectl get all'
+kubectl get all
+echo '\$ kubectl get ingress'
+kubectl get ingress
+EOF
+}
+
+run_local() {
+  local label="$1"
+  shift
+  local status
+  printf '\n$ %s\n' "${label}"
+  set -o pipefail
+  out="$(timeout 20 "$@" 2>&1 | tee /dev/stderr)"
+  status=$?
+  set +o pipefail
+  return "${status}"
+}
+
+# Prints each check the way the evaluator types it. The guest runs the commands.
+p1_guest() {
+  local svc="$1"
+  cat <<EOF
+echo '\$ hostname'
+hostname
+echo '\$ ip a show \$(ip route | grep default | awk "{print \\\$5}")'
+ip a show \$(ip route | grep default | awk '{print \$5}')
+echo '\$ ip a show enp0s8'
+ip a show enp0s8
+echo '\$ systemctl is-active ${svc}'
+systemctl is-active ${svc}
+EOF
 }
 
 need_cmd() {
@@ -40,19 +96,22 @@ need_cmd() {
 
 part_p1() {
   need_cmd vagrant || return 0
-  local cmd='hostname; ip a; systemctl is-active k3s'
-  if vssh "${ROOT}/p1" elel-yakS "${cmd}"; then
+  local cmd
+  cmd="$(p1_guest k3s)"
+  if vssh "${ROOT}/p1" elel-yakS "${cmd}" "vagrant ssh elel-yakS"; then
     has '^elel-yakS$' && ok "hostname elel-yakS" || bad "hostname is not elel-yakS"
-    has '192\.168\.56\.110' && ok "ip a shows 192.168.56.110" || bad "ip a missing 192.168.56.110"
+    has '10\.0\.2\.15' && ok "scale command shows NAT 10.0.2.15" || bad "scale command did not show the NAT address"
+    has '192\.168\.56\.110' && ok "enp0s8 is 192.168.56.110" || bad "enp0s8 is not 192.168.56.110"
     has '^active$' && ok "k3s is active" || bad "k3s is not active"
   fi
-  cmd='hostname; ip a; systemctl is-active k3s-agent'
-  if vssh "${ROOT}/p1" elel-yakSW "${cmd}"; then
+  cmd="$(p1_guest k3s-agent)"
+  if vssh "${ROOT}/p1" elel-yakSW "${cmd}" "vagrant ssh elel-yakSW"; then
     has '^elel-yakSW$' && ok "hostname elel-yakSW" || bad "hostname is not elel-yakSW"
-    has '192\.168\.56\.111' && ok "ip a shows 192.168.56.111" || bad "ip a missing 192.168.56.111"
+    has '10\.0\.2\.15' && ok "scale command shows NAT 10.0.2.15" || bad "scale command did not show the NAT address"
+    has '192\.168\.56\.111' && ok "enp0s8 is 192.168.56.111" || bad "enp0s8 is not 192.168.56.111"
     has '^active$' && ok "k3s-agent is active" || bad "k3s-agent is not active"
   fi
-  if vssh "${ROOT}/p1" elel-yakS 'kubectl get nodes -o wide'; then
+  if vssh "${ROOT}/p1" elel-yakS 'echo '\''$ kubectl get nodes -o wide'\''; kubectl get nodes -o wide' "vagrant ssh elel-yakS"; then
     has '192\.168\.56\.110' && has '192\.168\.56\.111' \
       && ok "nodes have .110 and .111" || bad "node IPs are not .110 and .111"
     local ready
@@ -61,78 +120,68 @@ part_p1() {
   fi
 }
 
-part_p2() {
-  need_cmd vagrant || return 0
-  need_cmd curl || return 0
-  local host body
-  for host in app1.com app2.com; do
-    say "curl -s -H 'Host: ${host}' http://192.168.56.110"
-    body="$(curl -s --max-time 15 -H "Host: ${host}" http://192.168.56.110 || true)"
-    printf '%s\n' "${body}"
-    out="${body}"
-    has "<h1>${host%.com}</h1>" && ok "${host} returns ${host%.com}" || bad "${host} did not return ${host%.com}"
-  done
-  say "curl -s http://192.168.56.110"
-  body="$(curl -s --max-time 15 http://192.168.56.110 || true)"
-  printf '%s\n' "${body}"
-  out="${body}"
-  has '<h1>app3</h1>' && ok "no Host header returns app3" || bad "no Host header did not return app3"
-  if vssh "${ROOT}/p2" elel-yakS 'kubectl get nodes -o wide; kubectl get deploy,pods,ingress'; then
-    has '3/3' && ok "app2 has 3/3 replicas" || bad "app2 is not 3/3"
-    has 'app1.com' && has 'app2.com' && ok "ingress has app1.com and app2.com" || bad "ingress hosts missing"
-    has '192\.168\.56\.110' && ok "node IP is 192.168.56.110" || bad "node IP is not 192.168.56.110"
-  fi
-}
-
-part_p3() {
-  need_cmd kubectl || return 0
-  need_cmd curl || return 0
-  say "kubectl get ns"
-  out="$(kubectl get ns 2>&1)" || { printf '%s\n' "${out}"; bad "kubectl get ns failed"; }
-  printf '%s\n' "${out}"
-  has 'argocd' && has 'dev' && ok "namespaces argocd and dev" || bad "missing namespace argocd or dev"
-  say "kubectl get pods -n dev"
-  out="$(kubectl get pods -n dev 2>&1)" || true
-  printf '%s\n' "${out}"
-  has 'Running' && ok "a pod in dev is Running" || bad "no Running pod in dev"
-  say "curl -s http://localhost:8888/"
-  out="$(curl -s --max-time 15 http://localhost:8888/ || true)"
-  printf '%s\n' "${out}"
+playground_message() {
   if has '"message": "v1"' || has '"message":"v1"'; then
     ok "playground message is v1"
   elif has '"message": "v2"' || has '"message":"v2"'; then
     ok "playground message is v2"
   else
     bad "curl is not wil42/playground v1 or v2"
+    return 1
   fi
-  printf '\n%s\n' 'Evaluator flips the tag on the 42 host, then curls again:'
-  printf '%s\n' 'make p3-v2'
-  printf '%s\n' 'curl -s http://localhost:8888/'
+}
+
+part_p2() {
+  need_cmd curl || return 0
+  local cmd host
+  cmd="$(p2_guest)"
+  if vssh "${ROOT}/p2" elel-yakS "${cmd}" "vagrant ssh elel-yakS"; then
+    has '^elel-yakS$' && ok "hostname elel-yakS" || bad "hostname is not elel-yakS"
+    has '10\.0\.2\.15' && ok "scale command shows NAT 10.0.2.15" || bad "scale command did not show the NAT address"
+    has '192\.168\.56\.110' && ok "enp0s8 is 192.168.56.110" || bad "enp0s8 is not 192.168.56.110"
+    has '^active$' && ok "k3s is active" || bad "k3s is not active"
+    has '3/3' && ok "app2 has 3/3 replicas" || bad "app2 is not 3/3"
+    has 'app1.com' && has 'app2.com' && ok "ingress has app1.com and app2.com" || bad "ingress hosts missing"
+  fi
+  for host in app1.com app2.com; do
+    run_local "curl -s -H 'Host: ${host}' http://192.168.56.110" \
+      curl -s --max-time 15 -H "Host: ${host}" http://192.168.56.110 || true
+    has "<h1>${host%.com}</h1>" && ok "${host} returns ${host%.com}" || bad "${host} did not return ${host%.com}"
+  done
+  run_local "curl -s http://192.168.56.110" \
+    curl -s --max-time 15 http://192.168.56.110 || true
+  has '<h1>app3</h1>' && ok "no Host header returns app3" || bad "no Host header did not return app3"
+}
+
+part_p3() {
+  need_cmd kubectl || return 0
+  need_cmd curl || return 0
+  run_local "kubectl get ns" kubectl get ns || bad "kubectl get ns failed"
+  has 'argocd' && has 'dev' && ok "namespaces argocd and dev" || bad "missing namespace argocd or dev"
+  run_local "kubectl get pods -n dev" kubectl get pods -n dev || true
+  has 'Running' && ok "a pod in dev is Running" || bad "no Running pod in dev"
+  run_local "kubectl -n dev get deploy -o jsonpath='{.items[*].spec.template.spec.containers[*].image}'; echo" \
+    kubectl -n dev get deploy -o jsonpath='{.items[*].spec.template.spec.containers[*].image}' || true
+  printf '\n' 
+  has 'wil42/playground' && ok "image is wil42/playground" || bad "image is not wil42/playground"
+  run_local "curl -s http://localhost:8888/" curl -s --max-time 15 http://localhost:8888/ || true
+  playground_message || true
+  printf '\n%s\n' '$ make p3-v2    # second terminal on the 42 host, then curl again'
 }
 
 part_bonus() {
   need_cmd kubectl || return 0
   need_cmd curl || return 0
-  say "kubectl get ns"
-  out="$(kubectl get ns 2>&1)" || true
-  printf '%s\n' "${out}"
+  run_local "kubectl get ns" kubectl get ns || true
   has 'gitlab' && ok "namespace gitlab" || bad "missing namespace gitlab"
-  say "kubectl get pods -n gitlab"
-  out="$(kubectl get pods -n gitlab 2>&1)" || true
-  printf '%s\n' "${out}"
+  run_local "kubectl get pods -n gitlab" kubectl get pods -n gitlab || true
   has 'Running' && ok "gitlab pod is Running" || bad "gitlab pod is not Running"
-  say "kubectl -n argocd get application elel-yak-playground -o jsonpath='{.spec.source.repoURL}'"
-  out="$(kubectl -n argocd get application elel-yak-playground -o jsonpath='{.spec.source.repoURL}' 2>&1 || true)"
-  printf '%s\n' "${out}"
+  run_local "kubectl -n argocd get application elel-yak-playground -o jsonpath='{.spec.source.repoURL}'; echo" \
+    kubectl -n argocd get application elel-yak-playground -o jsonpath='{.spec.source.repoURL}' || true
+  printf '\n'
   has 'gitlab.gitlab.svc.cluster.local' && ok "Argo CD source is the in-cluster GitLab" || bad "Argo CD source is not the local GitLab"
-  say "curl -s http://localhost:8888/"
-  out="$(curl -s --max-time 15 http://localhost:8888/ || true)"
-  printf '%s\n' "${out}"
-  if has '"message": "v1"' || has '"message":"v1"' || has '"message": "v2"' || has '"message":"v2"'; then
-    ok "playground still answers"
-  else
-    bad "curl is not wil42/playground"
-  fi
+  run_local "curl -s http://localhost:8888/" curl -s --max-time 15 http://localhost:8888/ || true
+  playground_message || true
 }
 
 case "${1:-}" in

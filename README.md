@@ -100,14 +100,14 @@ make p2
 make p2-test
 ```
 
-`make p2-test` runs the three Host curls, checks app2 is `3/3`, and shows the Ingress. Then `vagrant destroy -f` from `/iot/p2`. Part 3 needs the RAM.
+`make p2-test` checks hostname, the scale `ip` command, `enp0s8`, `k3s`, `kubectl get all`, the Ingress, and the three Host curls. app2 must be `3/3`. Then `vagrant destroy -f` from `/iot/p2`. Part 3 needs the RAM.
 
 ```sh
 make p3
 make p3-test
 ```
 
-`make p3-test` checks namespaces `argocd` and `dev`, the pod, and `curl http://localhost:8888/`. It does not push. `make p3-v2` is typed on the 42 host, in a second terminal, because `gh` is logged in there. `make p3-v1` puts the tag back.
+`make p3-test` checks namespaces `argocd` and `dev`, the dev pod, the `wil42/playground` image, and `curl http://localhost:8888/`. It does not push. `make p3-v2` is typed on the 42 host, in a second terminal, because `gh` is logged in there. `make p3-v1` puts the tag back.
 
 ```sh
 make bonus

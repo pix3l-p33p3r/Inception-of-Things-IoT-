@@ -2,11 +2,13 @@ _This project has been created as part of the 42 curriculum by elel-yak._
 
 # Inception-of-Things
 
-Subject **v4.1**. Login **elel-yak**.
+Subject **v4.1**. Login **elel-yak**. The subject file in this repo is `iot-en.subject.pdf`.
 
-You work inside one headless Ubuntu VM (the lab). That VM has sudo. Part 1 and part 2 are smaller VMs started from inside it. Part 3 and the bonus run on the lab VM itself, with no extra Vagrant.
+The 42 host has no sudo. One headless Ubuntu VM, the lab, is the machine you defend from. Part 1 and part 2 are Vagrant VMs started inside it. Part 3 and the bonus run on the lab itself.
 
-## Architecture
+![A person working inside a glass room that holds the machines](docs/lab-room.jpg)
+
+## Where you sit
 
 ```mermaid
 flowchart TB
@@ -25,7 +27,7 @@ flowchart TB
   lab --> p1w
   lab --> p2
 
-  k3d["k3d cluster on the lab VM<br/>no Vagrant"]
+  k3d["k3d on the lab VM<br/>no Vagrant"]
   lab --> k3d
   k3d --> argocd["namespace argocd"]
   k3d --> dev["namespace dev<br/>wil42/playground :8888"]
@@ -35,24 +37,53 @@ flowchart TB
   argocd --> dev
 ```
 
-Part 1 and part 2 are never up together. Both use the name `elel-yakS` and the address `192.168.56.110`. Destroy one before starting the other. Leave part 3 up when you start the bonus.
+Part 1 and part 2 are never up together. Both use the name `elel-yakS` and `192.168.56.110`. Destroy one before starting the other. Leave part 3 up for the bonus.
 
-## How you interact
+`192.168.56.110` answers only inside the lab. On the 42 host that address is not the part 2 app. The lab is `192.168.57.10`, a different subnet, so the inner host-only network can exist.
 
-Two places to type. Do not mix them.
-
-| Where | Prompt is | What you type |
+| Where | Prompt | Commands |
 | --- | --- | --- |
 | 42 host | your normal terminal | `make lab`, `make lab-ssh`, `make fclean` |
-| Lab VM | the SSH session | `vagrant`, `kubectl`, `curl`, the part 3 and bonus scripts |
+| Lab VM | `vagrant@elel-yak` | `vagrant`, `kubectl`, `curl`, the part 3 and bonus scripts |
 
-`192.168.56.110` answers only **inside** the lab VM. On the 42 host that address is not the part 2 app. The lab itself is `192.168.57.10`, on a different subnet, so it does not collide with part 1 and part 2.
+There is no desktop. Checks are `curl` in the SSH session. Ports `8080` and `8888` are forwarded to the 42 host, so the Argo CD UI and the part 3 curl also work as `localhost` on the host once part 3 is up.
 
-There is no desktop. Checks are `curl` in the SSH session. Argo CD's UI is a browser on the 42 host, via the forwarded port below.
+## How each part works
 
-## 1. Start the lab VM
+```mermaid
+flowchart LR
+  subgraph p1 [p1]
+    H1[lab VM] --> V1[Vagrant]
+    V1 --> S["elel-yakS 192.168.56.110"]
+    V1 --> W["elel-yakSW 192.168.56.111"]
+    S -->|token| W
+  end
+  subgraph p2 [p2]
+    H2[lab VM] --> V2[Vagrant]
+    V2 --> S2["elel-yakS 192.168.56.110"]
+    S2 --> I[Ingress]
+    I -->|Host app1.com| A1[app1]
+    I -->|Host app2.com| A2["app2 x3"]
+    I -->|else| A3[app3]
+  end
+  subgraph p3 [p3 and bonus]
+    Inst[install.sh] --> D[docker k3d kubectl]
+    D --> C[k3d cluster iot]
+    C --> NS[ns argocd + dev]
+    NS --> Argo[Argo CD]
+    GH["github.com/pix3l-p33p3r/elel-yak-iot"] --> Argo
+    GL["GitLab ns gitlab"] -.-> Argo
+    Argo --> Dev["dev / wil42/playground :8888"]
+  end
+```
 
-From the repo on the 42 host. First boot installs VirtualBox, Vagrant, Docker, k3d, kubectl, helm, the Argo CD CLI, and the tools in the table below. Budget about 15 minutes. Later boots are about 1 minute.
+![Three identical cups, one server, one unbothered cat](docs/three-cups.jpg)
+
+Part 1 is two machines and one token. Part 2 is one address and three answers, and app2 is three copies of the same page. Part 3 is GitHub to Argo CD to a pod. The bonus swaps GitHub for a GitLab that runs in the same cluster. The solid arrow is part 3. The dashed arrow is the bonus.
+
+## 1. Start the lab
+
+From the repo on the 42 host. First boot installs VirtualBox, Vagrant, Docker, k3d, kubectl, helm, the Argo CD CLI, and the tools below. About 15 minutes the first time, about 1 minute after that.
 
 ```sh
 make lab
@@ -61,39 +92,40 @@ make lab-ssh
 
 `make lab` is `cd bonus && ../scripts/vg up`. On this workstation `scripts/vg` runs Vagrant outside the nix chroot, because VirtualBox setuid does not work inside it. On a machine where `vagrant` already works, the same command uses that `vagrant`.
 
-These run inside the lab VM, after `make lab-ssh`. They are not on the 42 host.
+The box is Ubuntu 22.04 from Canonical, `config.vm.box_url` set, about 650 MB. Do not run `do-release-upgrade`. The login banner that offers 24.04 is an advertisement.
 
-| Command | Use |
-| --- | --- |
-| `jq` | Format JSON. `curl -s http://localhost:8888/ \| jq` |
-| `k9s` | Cluster view for K3s and K3d. `0` shows every namespace. `l` logs, `y` YAML, `q` quits. It opens on `default`, which is empty. |
-| `lazykube` | The same cluster on one screen: namespaces, services, deployments, pods. `Tab` moves between panels. `Ctrl-c` quits. |
-| `lazydocker` | Docker containers, including the K3d nodes. |
-| `lazygit` | Git, from a repository directory such as `/iot`. |
-
-A lab VM built before this table existed does not have them yet. Install with `sudo bash /iot/bonus/scripts/lab-provision.sh`.
-
-Stop it from the 42 host, after you have typed `exit`. `make fclean` destroys the lab VM and any part 1 or part 2 VM started on the host. `make clean` does not touch the lab VM.
+`make fclean` destroys the lab and any part 1 or part 2 VM started on the host. `make clean` does not touch the lab. Type `exit` before either one if you are still inside SSH.
 
 ```sh
 make fclean
 ```
 
-## 2. Part 1 — two K3s nodes
+### Tools inside the lab
 
-Inside the lab VM. About 10 minutes the first time (the Ubuntu box is about 680 MB).
+These are not installed on the 42 host. A lab built before they were added gets them with `sudo bash /iot/bonus/scripts/lab-provision.sh`.
+
+| Command | Use |
+| --- | --- |
+| `jq` | Format JSON. `curl -s http://localhost:8888/ \| jq` |
+| `k9s` | Cluster view. `0` is every namespace. `l` logs, `y` YAML, `q` quits. It opens on `default`, which has no pods. |
+| `lazykube` | Same cluster, one screen. `Tab` changes panel. `Ctrl-c` quits. Needs a real terminal. |
+| `lazydocker` | Docker containers, including the K3d nodes. |
+| `lazygit` | Git, from a repo directory such as `/iot`. |
+
+## 2. Part 1
+
+Inside the lab. About 10 minutes the first time.
 
 ```sh
 cd /iot/p1
 vagrant up
 vagrant ssh elel-yakS -c 'hostname; ip -4 -o addr; kubectl get nodes -o wide'
 vagrant ssh elel-yakSW -c 'hostname; ip -4 -o addr; systemctl is-active k3s-agent'
-vagrant destroy -f
 ```
 
-Expect `elel-yakS` on `192.168.56.110` with `k3s` active, `elel-yakSW` on `192.168.56.111` with `k3s-agent` active, and both nodes `Ready`. `vagrant ssh` is the passwordless SSH.
+`elel-yakS` is `192.168.56.110` on `enp0s8`, `k3s` active. `elel-yakSW` is `192.168.56.111`, `k3s-agent` active. `vagrant ssh` asks for no password. `Waiting for machine to boot` can sit still for a few minutes. Leave it.
 
-`kubectl get nodes -o wide` is the part 1 proof. Read it like this:
+`kubectl get nodes -o wide`:
 
 | Column | `elel-yaks` | `elel-yaksw` |
 | --- | --- | --- |
@@ -101,16 +133,18 @@ Expect `elel-yakS` on `192.168.56.110` with `k3s` active, `elel-yakSW` on `192.1
 | STATUS | `Ready` means it can run pods. | `Ready`. |
 | ROLES | `control-plane` is the server. It runs the API. | empty means agent. It only runs workloads. |
 | AGE | How long this node has been up. | The agent joins after the server. |
-| VERSION | K3s `v1.37.3+k3s1` on both, so they match. | same |
-| INTERNAL-IP | `192.168.56.110`, the subject address, on `enp0s8`. | `192.168.56.111` |
-| EXTERNAL-IP | `<none>` is normal. These VMs are not on a public network. | `<none>` |
+| VERSION | Same K3s build on both. | same |
+| INTERNAL-IP | `192.168.56.110` on `enp0s8`. | `192.168.56.111` |
+| EXTERNAL-IP | `<none>`. These VMs are not on a public network. | `<none>` |
 | OS-IMAGE | Ubuntu 22.04. | same |
 | KERNEL-VERSION | The guest kernel. | same |
-| CONTAINER-RUNTIME | `containerd` shipped inside K3s, not Docker. | same |
+| CONTAINER-RUNTIME | `containerd` shipped with K3s, not Docker. | same |
 
-## 3. Part 2 — three apps
+Destroy it before part 2: `vagrant destroy -f`.
 
-Inside the lab VM, only after part 1 is destroyed. About 10 minutes.
+## 3. Part 2
+
+Inside the lab, only after part 1 is destroyed. About 10 minutes. The box is already cached.
 
 ```sh
 cd /iot/p2
@@ -119,14 +153,15 @@ curl -s -H "Host: app1.com" http://192.168.56.110
 curl -s -H "Host: app2.com" http://192.168.56.110
 curl -s http://192.168.56.110
 vagrant ssh elel-yakS -c 'kubectl get deploy,ingress'
-vagrant destroy -f
 ```
 
-Expect app1, app2, and app3 in that order. `app2` has 3 replicas. Show the Ingress. The subject leaves it out of the screenshots on purpose.
+Run one `curl` per line. Pasting them as a single line runs only the first. You want `<h1>app1`, `<h1>app2`, `<h1>app3`. Deployments are `1/1`, `3/3`, `1/1`. The Ingress hosts are `app1.com,app2.com` at `192.168.56.110`. app3 is not in that host list. It is the catch-all, which is why a curl with no `Host` still returns app3. The subject hides the Ingress in the screenshots. Show it.
 
-## 4. Part 3 — K3d and Argo CD
+`vagrant destroy -f` before part 3, so the 1 GB VM is not sitting under GitLab.
 
-Still inside the lab VM. No Vagrant. Docker and k3d are already installed by the lab provision. About 5 minutes, then up to 3 minutes for Argo CD to notice a git push.
+## 4. Part 3
+
+Still inside the lab. No Vagrant. Docker and k3d are already installed. About 5 minutes, then up to 3 minutes after a git push.
 
 ```sh
 cd /iot
@@ -136,95 +171,86 @@ kubectl get pods -n dev
 curl -s http://localhost:8888/
 ```
 
-Expect namespaces `argocd` and `dev`, one running pod, and `{"status":"ok", "message": "v1"}`. The setup script prints the Argo CD admin password.
+Namespaces `argocd` and `dev` exist. One pod is running. The body is `{"status":"ok", "message": "v1"}`. The script prints the Argo CD admin password.
 
-The evaluator edits https://github.com/pix3l-p33p3r/elel-yak-iot (`wil42/playground:v1` to `:v2`) and pushes. You can do the same:
+The public repo is https://github.com/pix3l-p33p3r/elel-yak-iot. It must stay public. A private repo makes Argo CD say `Repository not found`. The image is `wil42/playground`, tags `v1` and `v2`.
+
+On the 42 host, where `gh` is logged in:
 
 ```sh
 make p3-v2
+```
+
+Back in the lab, or on the host via the forwarded port:
+
+```sh
 curl -s http://localhost:8888/
 ```
 
-Expect `"v2"`. Put it back with `make p3-v2` only changes to v2; `make p3-v1` returns to v1.
+`"v2"`, then `make p3-v1` puts the repo back so the next demo starts on `v1`. Argo CD polls about every 3 minutes. In `k9s`, `0` then the deployment, `y` shows the live object.
 
-Argo CD in a browser, from the lab VM:
+Argo CD in a browser. From the lab:
 
 ```sh
 kubectl -n argocd port-forward --address 0.0.0.0 svc/argocd-server 8080:443
 ```
 
-Then on the 42 host open `https://localhost:8080` (user `admin`). Port 8080 and port 8888 are forwarded from the lab VM to the 42 host, so `curl http://localhost:8888/` also works on the host once part 3 is up.
+On the 42 host, open `https://localhost:8080`. User `admin`. Password from the setup script.
 
-## 5. Bonus — GitLab
+## 5. Bonus
 
-Only if parts 1 to 3 passed. Inside the lab VM, with the part 3 cluster still running. GitLab needs about 6 GB free. First boot is about 15 minutes.
+Only after parts 1 to 3. The part 3 cluster stays up. GitLab wants about 6 GB. First boot is about 15 minutes. The lab is 8 GB and 4 CPU. If the VM aborts, it ran out of memory. `make lab` brings the disk back. Do not run `setup.sh` a second time.
 
 ```sh
 cd /iot
 ./bonus/scripts/install.sh
 ./bonus/scripts/setup.sh
 kubectl get pods -n gitlab
-kubectl -n argocd get application
+curl -s http://localhost:8888/
 ```
 
-GitLab runs in namespace `gitlab` from the official image `gitlab/gitlab-ce:latest` (`bonus/confs/gitlab.yaml`). The setup script creates a public project `root/elel-yak-iot` and points Argo CD at that GitLab URL instead of GitHub. Change `v1` to `v2` in GitLab and curl `:8888` again.
+The pod reaches `1/1`. The curl is still `v1`. `jq` is inside the lab if you want it formatted. Namespace `gitlab`. Image `gitlab/gitlab-ce:latest` in `bonus/confs/gitlab.yaml`. The latest Helm chart no longer bundles PostgreSQL or Redis, so this is one Omnibus pod, not a Helm install.
 
-The root password is printed by `setup.sh`. It is also in the pod at `/etc/gitlab/initial_root_password`.
+`setup.sh` creates the public project `root/elel-yak-iot` and points Argo CD at that GitLab URL instead of GitHub. The root password is printed once. It is also in the pod at `/etc/gitlab/initial_root_password`. Change `v1` to `v2` in that GitLab project and curl `:8888` again.
 
-## In and out
+In `k9s`: `0`, namespace `gitlab`, select the deployment, `y`.
 
-In the subject, and in this repo:
+## What the subject asks, and what this repo does not do
 
-- Part 1: two Vagrant VMs, latest stable Ubuntu, `config.vm.box_url` pointing at Canonical, K3s server plus agent, kubectl, IPs `.110` and `.111` on a dedicated interface.
-- Part 2: one Vagrant VM, three apps chosen by the `Host` header, app2 has 3 replicas, app3 is the default.
-- Part 3: no Vagrantfile. An install script run during the defense. Namespaces `argocd` and `dev`. Public GitHub repo whose name contains the login. `wil42/playground` tags `v1` and `v2` on port 8888.
-- Bonus: local GitLab in namespace `gitlab`. The same v1 to v2 flow, with Argo CD reading GitLab.
+Asked, and present:
 
-Out:
+- Part 1: two Vagrant VMs, Ubuntu, `config.vm.box_url` pointing at Canonical, K3s server and agent, kubectl, `.110` and `.111` on a dedicated interface (`enp0s8`, not `eth0`).
+- Part 2: one VM, three apps by `Host`, app2 has 3 replicas, anything else is app3.
+- Part 3: no Vagrantfile. An install script for the defense. Namespaces `argocd` and `dev`. A public GitHub repo whose name contains the login. `wil42/playground` on port 8888.
+- Bonus: GitLab in namespace `gitlab`. The same v1 to v2 flow, with Argo CD reading GitLab.
 
-- No Terraform, no AWS, no paid cloud.
-- No custom Docker Hub image. The app is Wil's public image.
-- No committed tokens, kubeconfigs, or passwords.
-- Part 3 is not a Vagrant machine. The lab VM is only the computer you defend from. The subject allows any tool to set that computer up.
+Not in this repo: Terraform, AWS, a custom Docker Hub image, committed tokens, kubeconfigs, or passwords. Part 3 is not a Vagrant machine. The lab VM is the computer you defend from. The subject allows any tool to set that computer up.
 
-## Ups and downs
-
-What holds up:
-
-- One SSH session is the whole defense. sudo exists there, which the 42 host does not give you.
-- Part 1 and part 2 already pass on VirtualBox: hostnames, IPs, both nodes Ready, Host routing, 3 replicas, app3 as the default.
-- Part 3 and the bonus already pass inside a VM of this size: Argo CD synced from GitHub and from GitLab, and `curl :8888` moved from `v1` to `v2`.
-
-What can go wrong:
-
-- Part 1 inside the lab needs nested virtualization. The Vagrantfile turns it on. If `vagrant up` in `/iot/p1` cannot start VirtualBox, nested virt did not stick. Do not invent a second lab.
-- The lab uses 8 GB RAM and a 40 GB disk. GitLab will not fit in the 1 GB part 1 or part 2 VMs.
-- Argo CD polls git about every 3 minutes. A `v2` curl that still says `v1` means wait, or refresh the application in the UI.
-- The GitHub repo must stay public. A private repo makes Argo CD report "Repository not found".
-- Kubernetes lowercases node names (`elel-yakS` becomes `elel-yaks`). That is normal.
+Nested virtualization is on in `bonus/Vagrantfile`. If `vagrant up` in `/iot/p1` cannot start VirtualBox, that flag did not stick. Do not add a second lab.
 
 ## Layout
 
 ```
 bonus/Vagrantfile          the lab VM
 bonus/scripts/lab-provision.sh
-p1/Vagrantfile  p1/scripts  p1/confs
-p2/Vagrantfile  p2/scripts  p2/confs
-p3/scripts      p3/confs    p3/confs/gitops
-bonus/scripts   bonus/confs
-Makefile  scripts/vg  scripts/check
+p1/  Vagrantfile  scripts  confs
+p2/  Vagrantfile  scripts  confs
+p3/  scripts      confs    confs/gitops
+bonus/scripts     bonus/confs
+Makefile  scripts/vg  scripts/check  docs/
 ```
 
 | Path | Job |
 | --- | --- |
-| `scripts/vg` | `vagrant`, or the host wrapper when the shell is inside the nix chroot |
+| `scripts/vg` | `vagrant`, or the host wrapper inside the nix chroot |
+| `scripts/destroy-part` | `make fclean` uses this so a VM created inside the lab does not block the host |
 | `p1/scripts/server.sh` | K3s server |
 | `p1/scripts/worker.sh` | K3s agent |
 | `p2/scripts/deploy.sh` | three apps and the Ingress |
-| `p3/scripts/install.sh` | Docker, k3d, kubectl, helm, argocd CLI |
+| `p3/scripts/install.sh` | Docker, k3d, kubectl, helm, Argo CD CLI, make |
 | `p3/scripts/setup.sh` | k3d cluster, Argo CD, the Application |
 | `p3/scripts/switch-version.sh` | push `v1` or `v2` |
-| `bonus/scripts/install.sh` | GitLab pod in namespace `gitlab` |
+| `bonus/scripts/install.sh` | GitLab pod |
 | `bonus/scripts/setup.sh` | GitLab project, point Argo CD at it |
 
 ## Checks

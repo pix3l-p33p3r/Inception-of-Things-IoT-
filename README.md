@@ -52,7 +52,7 @@ flowchart TB
 | Prompt | You are on | You type |
 | --- | --- | --- |
 | `elel-yak ~/42-project/IoT` | 42 host | `make build`, `make fclean` |
-| `vagrant@elel-yak` | lab VM | `vagrant`, `kubectl`, `curl`, `./p3` and `./bonus` scripts |
+| `vagrant@elel-yak` | lab VM | `make p1`, `make p1-test`, then p2, p3, bonus |
 
 `192.168.56.110` exists only inside the lab. Ports `8080` and `8888` are forwarded, so once part 3 is up, `curl http://localhost:8888/` also works on the 42 host.
 
@@ -80,6 +80,41 @@ make build
 | `lazygit` | Git, from `/iot`. |
 
 ![kubectl version, and the flag that replaced it](docs/kubectl-version.png)
+
+## Correction
+
+`make build` keeps the terminal. The next commands are typed at `vagrant@elel-yak`, from `/iot`. `make` runs from the repo root, so each test is `./scripts/correct`, not a path from inside `p1/`.
+
+```sh
+make build
+make p1
+make p1-test
+```
+
+`make p1-test` checks hostname, `ip a`, `systemctl`, and `kubectl get nodes -o wide`. The scale's `ip` command follows the default route and prints the NAT address `10.0.2.15`. The subject address is on `enp0s8`: `.110` and `.111`.
+
+Part 1 and part 2 share a name and an IP. From `/iot/p1`, run `vagrant destroy -f` before part 2.
+
+```sh
+make p2
+make p2-test
+```
+
+`make p2-test` runs the three Host curls, checks app2 is `3/3`, and shows the Ingress. Then `vagrant destroy -f` from `/iot/p2`. Part 3 needs the RAM.
+
+```sh
+make p3
+make p3-test
+```
+
+`make p3-test` checks namespaces `argocd` and `dev`, the pod, and `curl http://localhost:8888/`. It does not push. `make p3-v2` is typed on the 42 host, in a second terminal, because `gh` is logged in there. `make p3-v1` puts the tag back.
+
+```sh
+make bonus
+make bonus-test
+```
+
+`make bonus-test` checks the gitlab pod, the Argo CD source, and the curl. Do not run `bonus/scripts/setup.sh` twice. Leave the lab shell, then `make fclean` on the host.
 
 ## How a part proves itself
 

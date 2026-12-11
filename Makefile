@@ -2,8 +2,8 @@
 
 .POSIX:
 .PHONY: all build \
-	p1 p2 p3 p3-install p3-sync p3-v1 p3-v2 \
-	bonus bonus-install check \
+	p1 p1-test p2 p2-test p3 p3-install p3-sync p3-v1 p3-v2 p3-test \
+	bonus bonus-install bonus-test check \
 	clean clean-p1 clean-p2 clean-p3 clean-bonus clean-lab fclean
 
 all:
@@ -12,13 +12,17 @@ all:
 		'' \
 		'make build         - headless lab VM (sudo). SSH in, then run p1/p2/p3/bonus' \
 		'make p1            - cd p1 && vagrant up   (elel-yakS + elel-yakSW)' \
+		'make p1-test       - hostname, ip a, k3s, kubectl get nodes -o wide' \
 		'make p2            - cd p2 && vagrant up   (elel-yakS, three apps)' \
+		'make p2-test       - Host curls for app1, app2, app3, plus replicas and ingress' \
 		'make p3-install    - docker, k3d, kubectl, helm, argocd CLI' \
 		'make p3            - k3d cluster + Argo CD + wil42/playground' \
 		'make p3-sync       - copy p3/confs/gitops to github.com/pix3l-p33p3r/elel-yak-iot and push' \
 		'make p3-v1 / p3-v2 - flip the image tag in gitops and push (Argo syncs)' \
+		'make p3-test       - namespaces argocd and dev, the dev pod, curl :8888' \
 		'make bonus-install - latest GitLab CE (official image) in namespace gitlab' \
 		'make bonus         - public GitLab project + point Argo at it' \
+		'make bonus-test    - gitlab pod, Argo CD source, curl :8888' \
 		'make check         - static checks (YAML / Vagrantfile / layout)' \
 		'make clean         - destroy host p1/p2 VMs and the host k3d/gitlab, if any' \
 		'make fclean        - clean plus the lab VM (everything)'
@@ -30,8 +34,14 @@ build:
 p1:
 	cd p1 && ../scripts/vg up
 
+p1-test:
+	./scripts/correct p1
+
 p2:
 	cd p2 && ../scripts/vg up
+
+p2-test:
+	./scripts/correct p2
 
 p3-install:
 	./p3/scripts/install.sh
@@ -48,11 +58,17 @@ p3-v1:
 p3-v2:
 	./p3/scripts/switch-version.sh v2
 
+p3-test:
+	./scripts/correct p3
+
 bonus-install:
 	./bonus/scripts/install.sh
 
 bonus: bonus-install
 	./bonus/scripts/setup.sh
+
+bonus-test:
+	./scripts/correct bonus
 
 check:
 	./scripts/check

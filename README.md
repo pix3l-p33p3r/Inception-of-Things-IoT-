@@ -8,7 +8,7 @@ Subject **v4.1**. Login **elel-yak**. Subject file: `iot-en.subject.pdf`.
 
 A pass is four demonstrations, in this order: two K3s nodes, three apps on one IP, `wil42/playground` moving from `v1` to `v2` through Argo CD, then the same flip from a local GitLab. The 42 host cannot do that. It has no sudo. One headless Ubuntu VM is the computer you defend from.
 
-![Working inside the lab, not on the bare host](docs/lab-room.jpg)
+![The host has no sudo, so the cluster lives in here](docs/lain-room.jpg)
 
 ## Constraints that decide the shape
 
@@ -79,6 +79,8 @@ make lab-ssh
 | `lazydocker` | The K3d containers. |
 | `lazygit` | Git, from `/iot`. |
 
+![kubectl version, and the flag that replaced it](docs/kubectl-version.png)
+
 ## How a part proves itself
 
 ```mermaid
@@ -104,6 +106,8 @@ flowchart LR
     Argo --> Dev["dev wil42/playground :8888"]
   end
 ```
+
+![Kubernetes, Kubernetes everywhere](docs/k8s-everywhere.png)
 
 ![One page, three copies](docs/three-cups.jpg)
 
@@ -158,6 +162,8 @@ Then `vagrant destroy -f`. Part 3 needs the RAM.
 
 No Vagrant. About 5 minutes, then up to 3 minutes after a push.
 
+![Docker, K3s, K8s, and K3d, all at once](docs/surrounded.gif)
+
 ```sh
 cd /iot
 ./p3/scripts/setup.sh
@@ -186,7 +192,9 @@ Browser on the 42 host: `https://localhost:8080`, user `admin`.
 
 ## Bonus
 
-Part 3 stays up. About 15 minutes. Namespace `gitlab`, image `gitlab/gitlab-ce:latest`. The current Helm chart does not bundle Postgres or Redis, so this is one pod (`bonus/confs/gitlab.yaml`).
+Part 3 stays up. About 15 minutes. Namespace `gitlab`, image `gitlab/gitlab-ce:latest`.
+
+![A cluster on the desk](docs/homelab.png) The current Helm chart does not bundle Postgres or Redis, so this is one pod (`bonus/confs/gitlab.yaml`).
 
 ```sh
 cd /iot

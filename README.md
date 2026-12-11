@@ -26,7 +26,7 @@ These are the facts the layout is built from. Remove one and the steps below cha
 
 ```mermaid
 flowchart TB
-  host["42 host — no sudo<br/>make lab / make lab-ssh / make fclean"]
+  host["42 host — no sudo<br/>make build / make fclean"]
   lab["Lab VM elel-yak<br/>192.168.57.10<br/>sudo"]
 
   host -->|SSH| lab
@@ -51,7 +51,7 @@ flowchart TB
 
 | Prompt | You are on | You type |
 | --- | --- | --- |
-| `elel-yak ~/42-project/IoT` | 42 host | `make lab`, `make lab-ssh`, `make fclean` |
+| `elel-yak ~/42-project/IoT` | 42 host | `make build`, `make fclean` |
 | `vagrant@elel-yak` | lab VM | `vagrant`, `kubectl`, `curl`, `./p3` and `./bonus` scripts |
 
 `192.168.56.110` exists only inside the lab. Ports `8080` and `8888` are forwarded, so once part 3 is up, `curl http://localhost:8888/` also works on the 42 host.
@@ -59,11 +59,11 @@ flowchart TB
 First boot is about 15 minutes. Later boots are about 1 minute. The box is Ubuntu 22.04 from Canonical (`config.vm.box_url`), about 650 MB. Ignore the login line that offers `do-release-upgrade`.
 
 ```sh
-make lab
-make lab-ssh
+make
+make build
 ```
 
-`make lab` runs `scripts/vg`, which calls Vagrant outside the nix chroot. VirtualBox setuid does not work inside that chroot. On a normal machine the same script is just `vagrant`.
+`make` prints the commands. `make build` boots the headless lab and opens the shell. A second `make build` opens that shell again. It runs `scripts/vg`, which calls Vagrant outside the nix chroot. VirtualBox setuid does not work inside that chroot. On a normal machine the same script is just `vagrant`.
 
 `make fclean` deletes the lab and any part 1 or part 2 VM the host can see. `make clean` leaves the lab. Exit SSH first.
 
@@ -109,7 +109,7 @@ flowchart LR
 
 ![Kubernetes, Kubernetes everywhere](docs/k8s-everywhere.png)
 
-![Before make lab. After, it fits in one VM](docs/floor-lab.png)
+![Before make build. After, it fits in one VM](docs/floor-lab.png)
 
 The token is how the agent joins. The `Host` header is the only thing that changes between the three pages. app2 is three pods serving one page, so `curl` cannot show the replica count. The solid arrow into Argo CD is part 3. The dashed arrow is the bonus: same pod, different git remote.
 
@@ -207,11 +207,11 @@ curl -s http://localhost:8888/
 
 Pass: pod `1/1`, curl still `v1`, Argo CD source is `http://gitlab.gitlab.svc.cluster.local/root/elel-yak-iot.git` instead of GitHub. The root password is printed once and stored at `/etc/gitlab/initial_root_password` in the pod. Edit `v1` to `v2` in that GitLab project and curl again.
 
-Do not run `setup.sh` twice. If the VM state becomes `aborted`, it ran out of memory. `make lab` boots the same disk. GitLab's data is on that disk.
+Do not run `setup.sh` twice. If the VM state becomes `aborted`, it ran out of memory. `make build` boots the same disk. GitLab's data is on that disk.
 
 ## The defense stops when
 
-- `vagrant` is typed on the 42 host. It is not installed there. Use `make lab-ssh`, then `vagrant` inside.
+- `vagrant` is typed on the 42 host. It is not installed there. Use `make build`, then `vagrant` inside.
 - Part 1 and part 2 are started together. The second boot fails on the name or the address.
 - The lab address is put on `192.168.56.0/24`. Inner Vagrant refuses the host-only network.
 - Ctrl+C during `Waiting for machine to boot`. The VM is left half installed. Run `vagrant up` again. Do not destroy it unless `vagrant status` is not `running`.
@@ -290,10 +290,11 @@ No Terraform, no AWS, no custom image. The app is `wil42/playground`. No tokens 
 ├── README.md
 └── scripts
     ├── check
+    ├── correct
     ├── destroy-part
     └── vg
 
-16 directories, 48 files
+16 directories, 49 files
 ```
 
 ## Files
@@ -303,6 +304,7 @@ No Terraform, no AWS, no custom image. The app is `wil42/playground`. No tokens 
 | `bonus/Vagrantfile` | The lab. Nested virt, `.57.10`, ports 8080 and 8888. |
 | `bonus/scripts/lab-provision.sh` | VirtualBox, Vagrant, part 3 tools, `jq`, `k9s`, `lazykube`, `lazydocker`, `lazygit`. |
 | `scripts/vg` | Host `vagrant`, or the chroot wrapper. |
+| `scripts/correct` | Corrector checks: `hostname`, `ip a`, `systemctl`, `kubectl get nodes -o wide`, the three curls. `./scripts/correct p1` inside the lab. |
 | `scripts/destroy-part` | `make fclean` drops lab-created VM metadata the host is not allowed to delete. |
 | `p1/scripts/server.sh` | K3s server. |
 | `p1/scripts/worker.sh` | K3s agent. |

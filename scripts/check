@@ -46,6 +46,7 @@ need ".envrc"
 need "devenv.nix"
 need "devenv.yaml"
 need "scripts/vg"
+need "scripts/correct"
 
 FIRST="$(head -n 1 README.md)"
 WANT="_This project has been created as part of the 42 curriculum by elel-yak._"
@@ -92,11 +93,13 @@ else
   ok "no tracked tokens / kubeconfigs"
 fi
 
-if [ -x scripts/vg ] && bash -n scripts/vg; then
-  ok "scripts/vg executable, syntax ok"
-else
-  bad "scripts/vg not executable or syntax error"
-fi
+for s in scripts/vg scripts/correct; do
+  if [ -x "${s}" ] && bash -n "${s}"; then
+    ok "${s} executable, syntax ok"
+  else
+    bad "${s} not executable or syntax error"
+  fi
+done
 
 for vf in p1/Vagrantfile p2/Vagrantfile bonus/Vagrantfile; do
   if grep -q 'Vagrant.configure("2")' "${vf}" && grep -q 'config.vm.define' "${vf}"; then

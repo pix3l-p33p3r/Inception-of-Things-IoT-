@@ -1,19 +1,16 @@
-# Inception-of-Things — document the commands, do not hide them.
+# Inception-of-Things. `make` prints the commands.
 
 .POSIX:
-.PHONY: help all p1 p2 p3 p3-install p3-setup p3-sync p3-v1 p3-v2 \
-	lab lab-ssh \
-	bonus bonus-install bonus-setup check \
+.PHONY: all build \
+	p1 p2 p3 p3-install p3-sync p3-v1 p3-v2 \
+	bonus bonus-install check \
 	clean clean-p1 clean-p2 clean-p3 clean-bonus clean-lab fclean
 
-all: help
-
-help:
+all:
 	@printf '%s\n' \
 		'Inception-of-Things (login elel-yak)' \
 		'' \
-		'make lab           - headless lab VM (sudo). SSH in, then run p1/p2/p3/bonus' \
-		'make lab-ssh       - shell inside the lab VM' \
+		'make build         - headless lab VM (sudo). SSH in, then run p1/p2/p3/bonus' \
 		'make p1            - cd p1 && vagrant up   (elel-yakS + elel-yakSW)' \
 		'make p2            - cd p2 && vagrant up   (elel-yakS, three apps)' \
 		'make p3-install    - docker, k3d, kubectl, helm, argocd CLI' \
@@ -26,11 +23,9 @@ help:
 		'make clean         - destroy host p1/p2 VMs and the host k3d/gitlab, if any' \
 		'make fclean        - clean plus the lab VM (everything)'
 
-lab:
-	cd bonus && ../scripts/vg up
-
-lab-ssh:
-	cd bonus && ../scripts/vg ssh
+# Boot the lab and open the shell. A second run opens the shell again.
+build:
+	cd bonus && ../scripts/vg up && ../scripts/vg ssh
 
 p1:
 	cd p1 && ../scripts/vg up
@@ -42,9 +37,6 @@ p3-install:
 	./p3/scripts/install.sh
 
 p3: p3-install
-	./p3/scripts/setup.sh
-
-p3-setup:
 	./p3/scripts/setup.sh
 
 p3-sync:
@@ -60,9 +52,6 @@ bonus-install:
 	./bonus/scripts/install.sh
 
 bonus: bonus-install
-	./bonus/scripts/setup.sh
-
-bonus-setup:
 	./bonus/scripts/setup.sh
 
 check:

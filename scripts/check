@@ -47,6 +47,7 @@ need "devenv.nix"
 need "devenv.yaml"
 need "scripts/vg"
 need "scripts/correct"
+need "scripts/kubeconfig"
 
 FIRST="$(head -n 1 README.md)"
 WANT="_This project has been created as part of the 42 curriculum by elel-yak._"
@@ -93,7 +94,7 @@ else
   ok "no tracked tokens / kubeconfigs"
 fi
 
-for s in scripts/vg scripts/correct; do
+for s in scripts/vg scripts/correct scripts/kubeconfig; do
   if [ -x "${s}" ] && bash -n "${s}"; then
     ok "${s} executable, syntax ok"
   else

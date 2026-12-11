@@ -75,7 +75,7 @@ make build
 | --- | --- |
 | `jq` | `curl -s http://localhost:8888/ \| jq` |
 | `k9s` | `0` all namespaces, `l` logs, `y` YAML, `q` quit. Opens on `default`, which is empty. |
-| `lazykube` | One screen for namespaces, services, deployments, pods. `Tab` moves. `Ctrl-c` quits. A real terminal only. |
+| `lazykube` | After `make p1` or `make p2`, `~/.kube/config` is that cluster. Then `lazykube`, with no prefix. `Tab` moves. `Ctrl-c` quits. A real terminal only. |
 | `lazydocker` | The K3d containers. |
 | `lazygit` | Git, from `/iot`. |
 
@@ -92,6 +92,8 @@ make p1-test
 ```
 
 `make p1-test` checks hostname, `ip a`, `systemctl`, and `kubectl get nodes -o wide`. The scale's `ip` command follows the default route and prints the NAT address `10.0.2.15`. The subject address is on `enp0s8`: `.110` and `.111`.
+
+`make p1` and `make p2` copy that cluster's kubeconfig to `~/.kube/config`. `lazykube` and `k9s` open it with no prefix. `make p3` replaces the same file with the k3d cluster.
 
 Part 1 and part 2 share a name and an IP. From `/iot/p1`, run `vagrant destroy -f` before part 2.
 
@@ -327,9 +329,10 @@ No Terraform, no AWS, no custom image. The app is `wil42/playground`. No tokens 
     ├── check
     ├── correct
     ├── destroy-part
+    ├── kubeconfig
     └── vg
 
-16 directories, 49 files
+16 directories, 50 files
 ```
 
 ## Files
@@ -340,6 +343,7 @@ No Terraform, no AWS, no custom image. The app is `wil42/playground`. No tokens 
 | `bonus/scripts/lab-provision.sh` | VirtualBox, Vagrant, part 3 tools, `jq`, `k9s`, `lazykube`, `lazydocker`, `lazygit`. |
 | `scripts/vg` | Host `vagrant`, or the chroot wrapper. |
 | `scripts/correct` | Corrector checks: `hostname`, `ip a`, `systemctl`, `kubectl get nodes -o wide`, the three curls. `./scripts/correct p1` inside the lab. |
+| `scripts/kubeconfig` | Copies `p1/confs/k3s.yaml` or `p2/confs/k3s.yaml` to `~/.kube/config`. `make p1` and `make p2` run it. |
 | `scripts/destroy-part` | `make fclean` drops lab-created VM metadata the host is not allowed to delete. |
 | `p1/scripts/server.sh` | K3s server. |
 | `p1/scripts/worker.sh` | K3s agent. |

@@ -30,6 +30,9 @@ Vagrant.configure("2") do |config|
     vb.memory = 1024
     vb.cpus = 1
     vb.linked_clone = true
+    vb.check_guest_additions = false
+    # Nested VirtualBox hangs the guest clock if the CPU switches to x2APIC.
+    vb.customize ["modifyvm", :id, "--x2apic", "off"]
   end
 
   config.vm.define SERVER_VM do |server|

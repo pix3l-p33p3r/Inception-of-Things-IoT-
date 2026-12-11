@@ -52,9 +52,12 @@ if [ ! -f /etc/rancher/k3s/k3s.yaml ]; then
     --flannel-iface "${IFACE}"
 fi
 
-install -d -m 0755 /home/vagrant/.kube /root/.kube
+CONF_DIR="/vagrant/confs"
+install -d -m 0755 "${CONF_DIR}" /home/vagrant/.kube /root/.kube
 sed "s/127.0.0.1/${SERVER_IP}/g; s/localhost/${SERVER_IP}/g" \
-  /etc/rancher/k3s/k3s.yaml > /home/vagrant/.kube/config
+  /etc/rancher/k3s/k3s.yaml > "${CONF_DIR}/k3s.yaml"
+chmod 644 "${CONF_DIR}/k3s.yaml"
+cp "${CONF_DIR}/k3s.yaml" /home/vagrant/.kube/config
 cp /etc/rancher/k3s/k3s.yaml /root/.kube/config
 chown -R vagrant:vagrant /home/vagrant/.kube
 

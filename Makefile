@@ -11,9 +11,9 @@ all:
 		'Inception-of-Things (login elel-yak)' \
 		'' \
 		'make build         - headless lab VM (sudo). SSH in, then run p1/p2/p3/bonus' \
-		'make p1            - cd p1 && vagrant up   (elel-yakS + elel-yakSW)' \
+		'make p1            - cd p1 && vagrant up   (elel-yakS + elel-yakSW), then ~/.kube/config' \
 		'make p1-test       - hostname, ip a, k3s, kubectl get nodes -o wide' \
-		'make p2            - cd p2 && vagrant up   (elel-yakS, three apps)' \
+		'make p2            - cd p2 && vagrant up   (elel-yakS, three apps), then ~/.kube/config' \
 		'make p2-test       - Host curls for app1, app2, app3, plus replicas and ingress' \
 		'make p3-install    - docker, k3d, kubectl, helm, argocd CLI' \
 		'make p3            - k3d cluster + Argo CD + wil42/playground' \
@@ -33,12 +33,14 @@ build:
 
 p1:
 	cd p1 && ../scripts/vg up
+	./scripts/kubeconfig p1
 
 p1-test:
 	./scripts/correct p1
 
 p2:
 	cd p2 && ../scripts/vg up
+	./scripts/kubeconfig p2
 
 p2-test:
 	./scripts/correct p2

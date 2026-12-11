@@ -12,6 +12,19 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y curl ca-certificates
 
+# 1 GB VM: the Ubuntu cloud image ships snapd, multipathd and unattended-upgrades,
+# which eat RAM that K3s needs. Disable them and add a swap file.
+systemctl disable --now snapd.service snapd.socket snapd.seeded.service \
+  multipathd.service multipathd.socket unattended-upgrades.service \
+  apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  echo "/swapfile none swap sw 0 0" >> /etc/fstab
+fi
+
 iface_for_ip() {
   local ip="$1"
   ip -o -4 addr show | awk -v needle="${ip}/" '$4 ~ needle { print $2; exit }'

@@ -17,3 +17,11 @@
 result
 result-*
 .direnv
+
+# direnv / devenv
+.direnv/
+.devenv/
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+.envrc.local

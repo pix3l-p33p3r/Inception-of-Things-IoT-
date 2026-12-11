@@ -17,6 +17,7 @@ ${SUDO} apt-get install -y \
   ca-certificates \
   curl \
   git \
+  make \
   gnupg \
   apt-transport-https \
   lsb-release

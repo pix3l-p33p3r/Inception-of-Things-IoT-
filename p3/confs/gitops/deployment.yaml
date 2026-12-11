@@ -5,6 +5,8 @@ metadata:
   namespace: dev
   labels:
     app: elel-yak-playground
+  annotations:
+    elel-yak/note: "3EYEE9TI BZFFFF SF GHEYERHA"
 spec:
   replicas: 1
   selector:

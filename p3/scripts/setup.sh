@@ -31,7 +31,8 @@ kubectl create namespace "${ARGOCD_NS}" --dry-run=client -o yaml | kubectl apply
 kubectl create namespace "${DEV_NS}" --dry-run=client -o yaml | kubectl apply -f -
 
 if ! kubectl -n "${ARGOCD_NS}" get deploy argocd-server >/dev/null 2>&1; then
-  kubectl apply -n "${ARGOCD_NS}" -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+  # --server-side: the applicationsets CRD is too big for client-side apply annotations.
+  kubectl apply --server-side --force-conflicts -n "${ARGOCD_NS}" -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 fi
 
 echo "waiting for Argo CD"

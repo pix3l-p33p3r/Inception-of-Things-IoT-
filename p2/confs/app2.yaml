@@ -6,7 +6,11 @@ data:
   index.html: |
     <!DOCTYPE html>
     <html><head><title>app2</title></head>
-    <body><h1>app2</h1></body></html>
+    <body><h1>app2</h1>
+    <!-- three replicas signed the same page. two of them were in a meeting. -->
+    <!-- WA BARAKAAAAAA -->
+    <!-- GUERR ERCYVPNF RAGRERQ. BAYL BAR NAFJRERQ. -->
+    </body></html>
 ---
 apiVersion: apps/v1
 kind: Deployment

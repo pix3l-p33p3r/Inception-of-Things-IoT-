@@ -19,7 +19,10 @@ end
 CLUSTER_TOKEN = File.read(TOKEN_FILE).strip
 
 Vagrant.configure("2") do |config|
-  config.vm.box = "ubuntu/jammy64"
+  # Box source is explicit (subject v4.1): image published by Canonical itself,
+  # not the HashiCorp registry (not guaranteed after 2026).
+  config.vm.box = "ubuntu-jammy-cloudimg"
+  config.vm.box_url = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
   config.vm.box_check_update = false
   config.ssh.insert_key = true
 

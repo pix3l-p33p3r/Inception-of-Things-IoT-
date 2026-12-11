@@ -8,35 +8,14 @@ BONUS="${ROOT}/bonus"
 # shellcheck source=/dev/null
 source "${BONUS}/confs/gitlab.env"
 
-WEB_SVC="${WEB_SVC:-gitlab-webservice-default}"
-TOOLBOX="${TOOLBOX:-gitlab-toolbox}"
+echo "waiting for GitLab (first boot is slow, up to ~15 min)"
+kubectl -n "${GITLAB_NS}" wait --for=condition=Available "deploy/${GITLAB_DEPLOY}" --timeout=1200s
 
-echo "waiting for GitLab webservice (this is slow)"
-for _ in $(seq 1 180); do
-  if kubectl -n "${GITLAB_NS}" get svc "${WEB_SVC}" >/dev/null 2>&1 \
-    && kubectl -n "${GITLAB_NS}" get deploy "${TOOLBOX}" >/dev/null 2>&1; then
-    if kubectl -n "${GITLAB_NS}" wait --for=condition=Available "deploy/${WEB_SVC}" --timeout=30s >/dev/null 2>&1 \
-      && kubectl -n "${GITLAB_NS}" wait --for=condition=Available "deploy/${TOOLBOX}" --timeout=30s >/dev/null 2>&1; then
-      break
-    fi
-  fi
-  sleep 10
-done
-
-if ! kubectl -n "${GITLAB_NS}" get svc "${WEB_SVC}" >/dev/null 2>&1; then
-  echo "error: ${WEB_SVC} is not in namespace ${GITLAB_NS}" >&2
-  kubectl -n "${GITLAB_NS}" get pods,svc >&2
-  exit 1
-fi
-
-kubectl -n "${GITLAB_NS}" wait --for=condition=Available "deploy/${WEB_SVC}" --timeout=600s
-kubectl -n "${GITLAB_NS}" wait --for=condition=Available "deploy/${TOOLBOX}" --timeout=300s
-
-ROOT_PASS="$(kubectl -n "${GITLAB_NS}" get secret gitlab-gitlab-initial-root-password \
-  -o jsonpath='{.data.password}' | base64 -d)"
+ROOT_PASS="$(kubectl -n "${GITLAB_NS}" exec "deploy/${GITLAB_DEPLOY}" -- \
+  cat /etc/gitlab/initial_root_password | awk '/^Password:/ { print $2 }')"
 
 echo "creating a short-lived GitLab token (not committed)"
-TOKEN="$(kubectl -n "${GITLAB_NS}" exec "deploy/${TOOLBOX}" -- \
+TOKEN="$(kubectl -n "${GITLAB_NS}" exec "deploy/${GITLAB_DEPLOY}" -- \
   gitlab-rails runner "user = User.find_by_username('root'); token = user.personal_access_tokens.create!(name: 'iot-lab', scopes: [:api, :write_repository], expires_at: 7.days.from_now); puts token.token")"
 TOKEN="$(printf '%s\n' "${TOKEN}" | tail -n 1)"
 
@@ -48,7 +27,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-kubectl -n "${GITLAB_NS}" port-forward "svc/${WEB_SVC}" 8081:8181 >/tmp/gitlab-port-forward.log 2>&1 &
+kubectl -n "${GITLAB_NS}" port-forward "svc/${GITLAB_SVC}" 8081:80 >/tmp/gitlab-port-forward.log 2>&1 &
 PF_PID=$!
 sleep 3
 
@@ -80,7 +59,7 @@ echo "GitLab root password:"
 printf '%s\n' "${ROOT_PASS}"
 echo
 echo "Argo CD now tracks the in-cluster GitLab project (public)."
-echo "UI: kubectl -n ${GITLAB_NS} port-forward svc/${WEB_SVC} 8081:8181"
-echo "Then open http://127.0.0.1:8081  (host header gitlab.local if needed)."
+echo "UI: kubectl -n ${GITLAB_NS} port-forward svc/${GITLAB_SVC} 8081:80"
+echo "Then open http://127.0.0.1:8081  ."
 echo "v1 <-> v2: edit the copy in GitLab (or p3/confs/gitops + re-run this push)."
 echo "curl http://localhost:8888/"

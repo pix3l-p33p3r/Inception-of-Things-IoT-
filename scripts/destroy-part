@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Destroy one of p1 or p2.
+# A VM created inside the lab (creator uid is not us) is already gone once
+# the lab disk is destroyed. Drop the stale .vagrant metadata instead of
+# asking the host VirtualBox, which will refuse the foreign uid.
+set -euo pipefail
+
+part="${1:?usage: destroy-part p1|p2}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${root}/${part}"
+
+uid_file="$(find .vagrant/machines -name creator_uid 2>/dev/null | head -n 1 || true)"
+if [ -n "${uid_file}" ] && [ "$(cat "${uid_file}")" != "$(id -u)" ]; then
+  rm -rf .vagrant/machines
+  echo "${part}: lab VM metadata removed (those VMs lived inside the lab disk)"
+  exit 0
+fi
+
+exec "${root}/scripts/vg" destroy -f

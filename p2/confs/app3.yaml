@@ -6,7 +6,21 @@ data:
   index.html: |
     <!DOCTYPE html>
     <html><head><title>app3</title></head>
-    <body><h1>app3</h1></body></html>
+    <body><h1>app3</h1>
+    <!-- default backend. nobody's first choice. at peace with that. -->
+    <!-- WA BARAKAAAAAA -->
+    <!-- QRSNHYG EBHGR. TRG VA GUR CBQ, FUVAWV. -->
+    </body></html>
+    42.html: |
+    <!DOCTYPE html>
+    <html><head><title>42</title></head>
+    <body>
+    <h1>42</h1>
+    <p>The cake is fine. The cluster is not a lie. app2 has three pods and a group chat.</p>
+    <p>Have you tried turning the namespace off and on again?</p>
+    <p>See you, space cowboy. The node name is lowercase because Kubernetes has no respect.</p>
+    <p>WA BARAKAAAAAA</p>
+    </body></html>
 ---
 apiVersion: apps/v1
 kind: Deployment

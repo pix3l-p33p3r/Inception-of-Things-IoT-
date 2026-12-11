@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# vg <vagrant args...> — run Vagrant on the host.
+# Plain `vagrant` normally; inside the goinfre nix-user-chroot (NIX_USER_CHROOT set)
+# VirtualBox cannot work (setuid ignored), so use the host-side wrapper.
+# Run it from p1/, p2/ or bonus/ (Vagrant looks for the Vagrantfile in $PWD).
+set -euo pipefail
+
+if [ -z "${NIX_USER_CHROOT:-}" ]; then
+  exec vagrant "$@"
+fi
+
+WRAPPER="${VG_HOST_WRAPPER:-/goinfre/${USER}/vagrant-host/vg}"
+if [ -x "${WRAPPER}" ]; then
+  exec "${WRAPPER}" "$@"
+fi
+echo "vg: inside the nix chroot but ${WRAPPER} not found." >&2
+echo "vg: run vagrant from a shell outside the chroot, or set VG_HOST_WRAPPER." >&2
+exit 127

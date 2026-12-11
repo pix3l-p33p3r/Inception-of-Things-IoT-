@@ -1,32 +1,37 @@
 # -*- mode: ruby -*-
 # vi: set ft=ruby :
 #
-# Optional bigger VM for the GitLab bonus. GitLab cannot fit in 1 GB.
-# Do not run this together with p1 or p2 (same hostname / IP).
+# Lab VM: the machine you defend from. It has sudo. Part 1 and part 2
+# are Vagrant VMs started *inside* this one, so this VM must not use
+# their addresses (192.168.56.110 / .111) or their hostnames.
 
-LOGIN     = "elel-yak"
-SERVER_VM = "elel-yakS"
-SERVER_IP = "192.168.56.110"
+LAB_VM = "elel-yak"
+# Not 192.168.56.0/24. That subnet belongs to the inner p1/p2 VMs.
+# A lab address on the same /24 makes Vagrant refuse their host-only network.
+LAB_IP = "192.168.57.10"
 
 Vagrant.configure("2") do |config|
-  config.vm.box = "ubuntu/jammy64"
+  # Box source is explicit (subject v4.1): image published by Canonical itself,
+  # not the HashiCorp registry (not guaranteed after 2026).
+  config.vm.box = "ubuntu-jammy-cloudimg"
+  config.vm.box_url = "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64-vagrant.box"
   config.vm.box_check_update = false
   config.ssh.insert_key = true
   config.vm.synced_folder "..", "/iot"
+  config.vm.disk :disk, primary: true, size: "40GB"
 
-  config.vm.define SERVER_VM do |server|
-    server.vm.hostname = SERVER_VM
-    server.vm.network "private_network", ip: SERVER_IP
-    server.vm.provider "virtualbox" do |vb|
-      vb.name = "#{SERVER_VM}-bonus"
-      vb.memory = 8192
-      vb.cpus = 4
+  config.vm.define LAB_VM do |lab|
+    lab.vm.hostname = LAB_VM
+    lab.vm.network "private_network", ip: LAB_IP
+    lab.vm.network "forwarded_port", guest: 8888, host: 8888, auto_correct: true
+    lab.vm.network "forwarded_port", guest: 8080, host: 8080, auto_correct: true
+    lab.vm.provider "virtualbox" do |vb|
+      vb.name = "#{LAB_VM}-lab"
+      vb.memory = Integer(ENV.fetch("IOT_VM_MEMORY", "8192"))
+      vb.cpus = Integer(ENV.fetch("IOT_VM_CPUS", "4"))
+      vb.customize ["modifyvm", :id, "--nested-hw-virt", "on"]
+      vb.customize ["modifyvm", :id, "--ioapic", "on"]
     end
-    server.vm.provision "shell", inline: <<-SHELL
-      set -euo pipefail
-      bash /iot/p3/scripts/install.sh
-      echo "Tools are installed. Next, on this VM:"
-      echo "  cd /iot && make p3 && make bonus"
-    SHELL
+    lab.vm.provision "shell", path: "scripts/lab-provision.sh"
   end
 end

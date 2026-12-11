@@ -6,7 +6,11 @@ data:
   index.html: |
     <!DOCTYPE html>
     <html><head><title>app1</title></head>
-    <body><h1>app1</h1></body></html>
+    <body><h1>app1</h1>
+    <!-- all nodes Ready. this is how the incident report starts. -->
+    <!-- WA BARAKAAAAAA -->
+    <!-- GUR BGURE UBFGF NER YLVAT. AB UBFG, GURA /42 -->
+    </body></html>
 ---
 apiVersion: apps/v1
 kind: Deployment

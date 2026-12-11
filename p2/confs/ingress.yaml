@@ -30,3 +30,14 @@ spec:
                 name: app2
                 port:
                   number: 80
+    # Catch-all (no host): any other Host header gets app3. Traefik 3 ignores
+    # spec.defaultBackend when host rules exist, so the default is explicit here.
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app3
+                port:
+                  number: 80

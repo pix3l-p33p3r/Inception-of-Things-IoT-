@@ -2,6 +2,8 @@ _This project has been created as part of the 42 curriculum by elel-yak._
 
 # Inception-of-Things
 
+<img width="400" align="right" alt="Inception of Things" src="https://user-images.githubusercontent.com/22397481/163789570-6e50e533-786f-4af4-8f2f-9151bb38d30f.png">
+
 Subject **v4.1**. Login **elel-yak**. Subject file: `iot-en.subject.pdf`.
 
 A pass is four demonstrations, in this order: two K3s nodes, three apps on one IP, `wil42/playground` moving from `v1` to `v2` through Argo CD, then the same flip from a local GitLab. The 42 host cannot do that. It has no sudo. One headless Ubuntu VM is the computer you defend from.

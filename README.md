@@ -52,7 +52,7 @@ There is no desktop. Checks are `curl` in the SSH session. Argo CD's UI is a bro
 
 ## 1. Start the lab VM
 
-From the repo on the 42 host. First boot installs VirtualBox, Vagrant, Docker, k3d, kubectl, helm, and the Argo CD CLI inside the VM. Budget about 15 minutes. Later boots are about 1 minute.
+From the repo on the 42 host. First boot installs VirtualBox, Vagrant, Docker, k3d, kubectl, helm, the Argo CD CLI, and the tools in the table below. Budget about 15 minutes. Later boots are about 1 minute.
 
 ```sh
 make lab
@@ -61,7 +61,17 @@ make lab-ssh
 
 `make lab` is `cd bonus && ../scripts/vg up`. On this workstation `scripts/vg` runs Vagrant outside the nix chroot, because VirtualBox setuid does not work inside it. On a machine where `vagrant` already works, the same command uses that `vagrant`.
 
-Inside the lab VM, `jq` formats the `curl` output. `k9s` and `lazykube` are the cluster views (K3s and K3d). `lazydocker` is the container view. `lazygit` is the git view. On a VM built before these were added, install them with `sudo bash /iot/bonus/scripts/lab-provision.sh`.
+These run inside the lab VM, after `make lab-ssh`. They are not on the 42 host.
+
+| Command | Use |
+| --- | --- |
+| `jq` | Format JSON. `curl -s http://localhost:8888/ \| jq` |
+| `k9s` | Cluster view for K3s and K3d. `0` shows every namespace. `l` logs, `y` YAML, `q` quits. It opens on `default`, which is empty. |
+| `lazykube` | The same cluster on one screen: namespaces, services, deployments, pods. `Tab` moves between panels. `Ctrl-c` quits. |
+| `lazydocker` | Docker containers, including the K3d nodes. |
+| `lazygit` | Git, from a repository directory such as `/iot`. |
+
+A lab VM built before this table existed does not have them yet. Install with `sudo bash /iot/bonus/scripts/lab-provision.sh`.
 
 Stop it from the 42 host, after you have typed `exit`. `make fclean` destroys the lab VM and any part 1 or part 2 VM started on the host. `make clean` does not touch the lab VM.
 

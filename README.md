@@ -225,6 +225,77 @@ Do not run `setup.sh` twice. If the VM state becomes `aborted`, it ran out of me
 
 No Terraform, no AWS, no custom image. The app is `wil42/playground`. No tokens or kubeconfigs are committed. Nested virtualization is enabled in `bonus/Vagrantfile`. If part 1 cannot start VirtualBox inside the lab, that flag did not apply. Fix that VM. Do not add another one.
 
+## Tree
+
+```text
+.
+├── bonus
+│   ├── confs
+│   │   ├── application.yaml
+│   │   ├── gitlab.env
+│   │   └── gitlab.yaml
+│   ├── scripts
+│   │   ├── install.sh
+│   │   ├── lab-provision.sh
+│   │   └── setup.sh
+│   └── Vagrantfile
+├── devenv.lock
+├── devenv.nix
+├── devenv.yaml
+├── docs
+│   ├── floor-lab.png
+│   ├── homelab.png
+│   ├── k8s-everywhere.png
+│   ├── kubectl-version.png
+│   ├── lain-room.jpg
+│   └── surrounded.gif
+├── iot-en.subject.pdf
+├── LICENSE
+├── Makefile
+├── p1
+│   ├── confs
+│   │   ├── cluster-token
+│   │   ├── k3s.yaml
+│   │   ├── node-token
+│   │   ├── server.env
+│   │   └── worker.env
+│   ├── scripts
+│   │   ├── server.sh
+│   │   └── worker.sh
+│   └── Vagrantfile
+├── p2
+│   ├── confs
+│   │   ├── app1.yaml
+│   │   ├── app2.yaml
+│   │   ├── app3.yaml
+│   │   ├── ingress.yaml
+│   │   └── server.env
+│   ├── scripts
+│   │   ├── deploy.sh
+│   │   └── server.sh
+│   └── Vagrantfile
+├── p3
+│   ├── confs
+│   │   ├── application.yaml
+│   │   ├── cluster.env
+│   │   ├── gitops
+│   │   │   ├── deployment.yaml
+│   │   │   └── README.md
+│   │   └── k3d.yaml
+│   └── scripts
+│       ├── install.sh
+│       ├── push-gitops.sh
+│       ├── setup.sh
+│       └── switch-version.sh
+├── README.md
+└── scripts
+    ├── check
+    ├── destroy-part
+    └── vg
+
+16 directories, 48 files
+```
+
 ## Files
 
 | Path | Why it exists |
